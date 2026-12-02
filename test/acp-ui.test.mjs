@@ -66,3 +66,8 @@ test('context tab resets the shared conversation scrollport once per mount',()=>
   assert.match(monitor,/overflowY/,'nearest-scrollable fallback for hosts without the marker');
   assert.equal([...monitor.matchAll(/ref:rootRef/g)].length,2,'both the main and no-projection roots carry the ref');
 });
+test('context view disables the conversation width-drag handles while mounted',()=>{
+  const cssStart=source.indexOf('const css = `');
+  const css=source.slice(cssStart,source.indexOf('`;',cssStart));
+  assert.match(css,/\[data-conversation-content\]:has\(\.dcm\) \[data-width-handle\]\{display:none!important;pointer-events:none!important\}/);
+});

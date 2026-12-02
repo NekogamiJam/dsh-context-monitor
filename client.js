@@ -56,6 +56,10 @@ window.__ModuleLoader__.load({
 .dcm-backendbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .dcm .dcm-backend[data-present="true"]{color:var(--dsw-alias-state-success-primary,var(--dsw-alias-label-tertiary))}
 @container(max-width:760px){.dcm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dcm-value{font-size:21px}}@container(max-width:440px){.dcm-grid{grid-template-columns:1fr 1fr}.dcm-card{padding:12px}.dcm-latest{grid-template-columns:1fr}.dcm-value{font-size:19px}.dcm-filter>*{width:100%}.dcm-chart-layout{column-gap:8px}}
+/* The chat tab's width-drag handles are siblings of the shared scrollport and
+   stay mounted on every view tab; while this view is mounted, they must not
+   intercept gestures meant for context content. */
+[data-conversation-content]:has(.dcm) [data-width-handle]{display:none!important;pointer-events:none!important}
 `;
     const fmt = n => typeof n !== 'number' || !Number.isFinite(n) ? '—' : n >= 1e6 ? `${(n/1e6).toFixed(2)}M` : n >= 1e3 ? `${(n/1e3).toFixed(1)}K` : String(Math.round(n));
     const pct = n => typeof n === 'number' && Number.isFinite(n) ? `${(n*100).toFixed(1)}%` : '—';

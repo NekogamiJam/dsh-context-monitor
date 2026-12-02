@@ -3,7 +3,8 @@
 ## v0.2.2: context-tab scroll fix, pending user acceptance
 
 - Fix: switching from the chat tab to the context tab opened the page at the chat tab's leftover scroll offset, because the host conversation scrollport (`[data-conversation-scroll]`, `dsh-client-ui-conversation` `ConversationContent.tsx`) is shared across view tabs while the active view itself remounts (`{ only: viewId }`). The context view now resets the marked scrollport (with a nearest-scrollable-ancestor fallback) once per mount in `client.js` `Monitor`; re-renders and the user's own scrolling are untouched.
-- Coverage: `test/acp-ui.test.mjs` asserts the mount-time reset against the shared scrollport; the full suite passes (`npm test`, `npm run check`, `git diff --check`). Browser acceptance in the user's own Desktop is the remaining gate.
+- Fix: the chat tab's width-drag handles (`ConversationWidthControls` `[data-width-handle]`, siblings of the shared scrollport) stay mounted on every view tab and could be grabbed while reading the context page. While this view is mounted, its injected stylesheet disables both handles inside `[data-conversation-content]` via `:has(.dcm)`; leaving the view removes the rule and restores the chat tab's handles.
+- Coverage: `test/acp-ui.test.mjs` asserts the mount-time scroll reset against the shared scrollport and the handle-disable rule; the full suite passes (`npm test`, `npm run check`, `git diff --check`). Browser acceptance in the user's own Desktop is the remaining gate.
 - Status at packaging: **installed in the user's local Desktop profile at the user's explicit request for acceptance; npm and GitHub publication happen only after that acceptance.** The v0.2.1 compatibility conclusions carry over; no alpha Host was launched.
 
 ## Historical v0.2.1 release: rc.5 verification and alpha source review
