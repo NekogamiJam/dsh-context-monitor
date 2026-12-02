@@ -58,3 +58,11 @@ test('monitor uses the actual session backend independently of profile settings'
   assert.match(monitor,/\('api-session\/added',summary=>updateSession\(summary\.sessionId\)\)/);
   assert.doesNotMatch(monitor,/readAcpStatus|effectiveEnabled|thirdParty|checked/);
 });
+test('context tab resets the shared conversation scrollport once per mount',()=>{
+  const monitor=source.slice(source.indexOf('function Monitor('),source.indexOf('function View('));
+  assert.match(monitor,/useLayoutEffect\(\(\)=>\{/);
+  assert.match(monitor,/data-conversation-scroll/,'must target the shared host scrollport');
+  assert.match(monitor,/scroller\.scrollTop=0/);
+  assert.match(monitor,/overflowY/,'nearest-scrollable fallback for hosts without the marker');
+  assert.equal([...monitor.matchAll(/ref:rootRef/g)].length,2,'both the main and no-projection roots carry the ref');
+});

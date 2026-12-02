@@ -1,8 +1,10 @@
 # DSH compatibility / DSH 版本兼容性
 
-## v0.2.1：已验证基线与预发布试用范围
+## v0.2.2：已验证基线与预发布试用范围
 
-内置 ACP 在 v0.2.1 保持 **DSH 0.2.2-rc.5** 为唯一运行时测试且保证兼容的宿主。版本围栏也允许安装并尝试 DSH `0.2.3-*` 预发布版，但**没有任何 0.2.3 预发布版经过安装或运行时测试，兼容性不作保证**。 This includes future 0.2.3 alphas beyond the source-reviewed tags. DSH 0.2.2 stable and 0.2.3 stable are intentionally outside the declared range pending separate review.
+v0.2.2 is a UI-only fix release on top of v0.2.1: it resets the shared conversation scrollport when the context tab mounts, so the tab no longer opens at the chat tab's leftover offset. The host-version fence, peers and runtime guarantees are unchanged from v0.2.1.
+
+内置 ACP 在 v0.2.2 保持 **DSH 0.2.2-rc.5** 为唯一运行时测试且保证兼容的宿主。版本围栏也允许安装并尝试 DSH `0.2.3-*` 预发布版，但**没有任何 0.2.3 预发布版经过安装或运行时测试，兼容性不作保证**。 This includes future 0.2.3 alphas beyond the source-reviewed tags. DSH 0.2.2 stable and 0.2.3 stable are intentionally outside the declared range pending separate review.
 
 The manifest range is:
 

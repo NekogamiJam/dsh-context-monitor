@@ -1,6 +1,12 @@
 # Verification and privacy notes
 
-## v0.2.1 release: rc.5 verification and alpha source review
+## v0.2.2: context-tab scroll fix, pending user acceptance
+
+- Fix: switching from the chat tab to the context tab opened the page at the chat tab's leftover scroll offset, because the host conversation scrollport (`[data-conversation-scroll]`, `dsh-client-ui-conversation` `ConversationContent.tsx`) is shared across view tabs while the active view itself remounts (`{ only: viewId }`). The context view now resets the marked scrollport (with a nearest-scrollable-ancestor fallback) once per mount in `client.js` `Monitor`; re-renders and the user's own scrolling are untouched.
+- Coverage: `test/acp-ui.test.mjs` asserts the mount-time reset against the shared scrollport; the full suite passes (`npm test`, `npm run check`, `git diff --check`). Browser acceptance in the user's own Desktop is the remaining gate.
+- Status at packaging: **installed in the user's local Desktop profile at the user's explicit request for acceptance; npm and GitHub publication happen only after that acceptance.** The v0.2.1 compatibility conclusions carry over; no alpha Host was launched.
+
+## Historical v0.2.1 release: rc.5 verification and alpha source review
 
 - The only runtime-supported and guaranteed host remains DSH `0.2.2-rc.5`. The package accepts `0.2.3-*` prereleases as an untested preview; **no alpha Host is installed, launched or tested**. DSH 0.2.3-alpha.1/alpha.2 source and manifests were reviewed against the code paths used here. The review found the `CompactionEngine` method family, native `surfaceOp.replace(startSeq,endSeq)`, SettingsForms `mutate`, agent-preset inspection and `conversation.view` contracts still present. `@deepseek-ai/dsh-typert-protocol/remote-info` remains exported; Schemastery `.volatile()` / transform behavior used by this plugin remains present in alpha.2's source.
 - Alpha.1/alpha.2 changes that affect packaging and presets are recorded in [COMPATIBILITY.md](COMPATIBILITY.md). In particular alpha.2 uses `@deepseek-ai/schemastery 3.20.0-alpha.1`, adds the `tool-cordis` standard-preset row and changes PTC/cordis skill settings. `cordis.patch.yml` makes only those reviewed `0.2.3-*` preset differences conditional on the Host package version; on rc.5 they resolve to the previous composition.

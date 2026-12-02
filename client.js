@@ -258,6 +258,19 @@ window.__ModuleLoader__.load({
           const [range,setRange]=React.useState(600),[query,setQuery]=React.useState(''),[tier,setTier]=React.useState('all'),[limit,setLimit]=React.useState(50);
            const [backend,setBackend]=React.useState('unknown');
            const backendRequest=React.useRef(0);
+           // The conversation scrollport ([data-conversation-scroll]) is shared across
+           // view tabs and keeps the chat tab's offset when this view mounts, so the
+           // context tab used to open mid-page. Reset it once per mount; re-renders
+           // and the user's own scrolling inside this tab are left alone.
+           const rootRef=React.useRef(null);
+           React.useLayoutEffect(()=>{
+             const el=rootRef.current;if(!el)return;
+             el.scrollTop=0;
+             const marked=el.closest('[data-conversation-scroll]');
+             let scroller=marked;
+             if(!scroller){let node=el.parentElement;while(node){const overflow=getComputedStyle(node).overflowY;if(node.scrollHeight>node.clientHeight+1&&(overflow==='auto'||overflow==='scroll')){scroller=node;break}node=node.parentElement}}
+             if(scroller&&scroller.scrollTop>0)scroller.scrollTop=0;
+           },[]);
            const refreshBackend=React.useCallback(async()=>{
              const id=++backendRequest.current;
              const result=await readSessionAcpStatus(props.sessionId);
@@ -272,7 +285,7 @@ window.__ModuleLoader__.load({
              return()=>{backendRequest.current++;for(const off of offs)off?.();};
            },[refreshBackend,props.sessionId]);
            const shownBackend=backendPresentation(backend);
-          if(!state)return h('div',{className:'dcm',role:'status'},h('style',null,css),h('div',{className:'dcm-inner'},h('h2',null,t('title')),h('p',null,t('noProjection'))));
+          if(!state)return h('div',{className:'dcm',ref:rootRef,role:'status'},h('style',null,css),h('div',{className:'dcm-inner'},h('h2',null,t('title')),h('p',null,t('noProjection'))));
           const samples=state.samples.slice(-range),blocks=state.blocks,last=state.samples.at(-1);
           const capacity=pressure?.contextWindow??state.contextWindow;
           const projected=pressure?.projectedTokens;
@@ -309,7 +322,7 @@ window.__ModuleLoader__.load({
           const blockBody = blocks.length ? h(React.Fragment,null,blockFilters,blockTable,
             filtered.length>limit?h('button',{className:'dcm-spaced',type:'button',onClick:()=>setLimit(n=>n+50)},t('more')):null
           ) : h('p',{className:'dcm-empty'},t('noBlocks'));
-          return h('div',{className:'dcm'},h('style',null,css),h('div',{className:'dcm-inner'},
+          return h('div',{className:'dcm',ref:rootRef},h('style',null,css),h('div',{className:'dcm-inner'},
              h('header',{className:'dcm-header'},
                h('div',null,h('div',{className:'dcm-title'},h('h2',null,t('title')),h('span',{className:'dcm-tag'},t('readonly'))),h('p',{className:'dcm-muted'},t('subtitle'))),
                h('div',{className:'dcm-backendbar'},
