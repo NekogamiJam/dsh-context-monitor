@@ -1,6 +1,12 @@
 # Verification and privacy notes
 
-## v0.2.2: context-tab scroll fix, pending user acceptance
+## v0.2.3 command shortcuts
+
+- Unit tests exercise the Client adapter with native candidate results for leading and inline triggers, matching and nonmatching queries, missing parent commands, aborted requests, and stale picks. The three shortcuts default to hidden and share a single profile preference.
+- The isolated rc.5 Web host exercised the real Settings RPC with independent peers, confirmed the default and both saved values, rejected a stale revision and a non-boolean value, and verified that the command descriptor and backend state stayed intact. The four preset scopes, loopback provider, ordinary fork, T1–T3, overflow handling, and cold reopen also passed.
+- Desktop browser acceptance for this candidate is pending. The [browser checklist](../scripts/ACP-BROWSER-CHECK.md) covers both menu entry points and draft editing. The latest DSH alpha was reviewed from published package contents.
+
+## v0.2.2: context-tab scroll and resize fixes
 
 - Fix: switching from the chat tab to the context tab opened the page at the chat tab's leftover scroll offset, because the host conversation scrollport (`[data-conversation-scroll]`, `dsh-client-ui-conversation` `ConversationContent.tsx`) is shared across view tabs while the active view itself remounts (`{ only: viewId }`). The context view now resets the marked scrollport (with a nearest-scrollable-ancestor fallback) once per mount in `client.js` `Monitor`; re-renders and the user's own scrolling are untouched.
 - Fix: the chat tab's width-drag handles (`ConversationWidthControls` `[data-width-handle]`, siblings of the shared scrollport) stay mounted on every view tab and could be grabbed while reading the context page. While this view is mounted, its injected stylesheet disables both handles inside `[data-conversation-content]` via `:has(.dcm)`; leaving the view removes the rule and restores the chat tab's handles.

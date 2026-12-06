@@ -1,10 +1,10 @@
 # 上下文监控 / DSH context monitor
 
-**`dsh-context-monitor` v0.2.2** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
+**`dsh-context-monitor` v0.2.3** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
 
 ## DSH 版本兼容性
 
-v0.2.2 的唯一运行时保证基线是 **DSH 0.2.2-rc.5** 的 Desktop/Web 四个内置预设。版本围栏也允许 0.2.3 预发布版本安装尝试，但只做过公开接口静态审查，**未在任何 DSH 0.2.3-* Host 实测，也不承诺 alpha 兼容**。DSH alpha.2 Host 还有更高的 Node 自身要求。详见 [内置 ACP 设置、升级与测试边界](docs/BUILT-IN-ACP.md)。
+v0.2.3 的唯一运行时保证基线是 **DSH 0.2.2-rc.5** 的 Desktop/Web 四个内置预设。版本围栏也允许 0.2.3 预发布版本安装尝试。详见[兼容性与静态审查记录](docs/COMPATIBILITY.md)。
 
 ## 用法与功能
 
@@ -14,7 +14,7 @@ v0.2.2 的唯一运行时保证基线是 **DSH 0.2.2-rc.5** 的 Desktop/Web 四�
 
 在 DSH 插件管理器中任选一种安装来源（均含前端产物，无需构建脚本）：
 
-- **npm（推荐）：** `dsh-context-monitor@0.2.2`；如需旧版只读监控，请按兼容性说明选择 `dsh-context-monitor@0.1.7`。
+- **npm（推荐）：** `dsh-context-monitor`；如需旧版只读监控，请按兼容性说明选择 `dsh-context-monitor@0.1.7`。
 - **GitHub 源码：** 从 [Releases](https://github.com/NekogamiJam/dsh-context-monitor/releases) 选定标签后使用 `github:NekogamiJam/dsh-context-monitor#vX.Y.Z`。
 - **GitHub 预打包文件：** [下载最新稳定版安装包](https://github.com/NekogamiJam/dsh-context-monitor/releases/latest/download/dsh-context-monitor.tgz)。
 
@@ -34,6 +34,8 @@ v0.2.2 的唯一运行时保证基线是 **DSH 0.2.2-rc.5** 的 Desktop/Web 四�
 > 这是按当前界面布局绘制的静态示意图，并非用户会话截图；图中数值、趋势线、检查点与压缩记录均为虚构内容，不含账号、路径、会话标识或真实请求数据。
 
 这里的监控页只显示脱离正文的元数据。若在 **更多 → 设置 → 上下文监控** 启用了内置 ACP，独立的后端可执行压缩与恢复等操作，触发 ACP 提示或溢出处理。**不要同时启用其他上下文压缩插件。** 本插件不读取或迁移旧 bili 数据库。
+
+三个 ACP 命令快捷项默认隐藏。可在 **更多 → 设置 → 上下文监控** 勾选 **显示 ACP 命令快捷项** 并应用。开启后，只有当前斜杠菜单显示 `/acp-prune` 时，才会一起显示 `status`、`compress` 和 `decompress`。
 
 ## 指标口径（重要）
 
@@ -70,7 +72,7 @@ npm run check
 
 生产依赖固定 `zod 4.6.6`，ACP 所用 DSH 接口通过宿主 peer 获取；开发测试另用 `semver 7.8.5`。安装无需执行构建脚本。前端使用宿主 ModuleLoader 和 React，无 CDN 或 iframe。
 
-v0.2.2 延续 v0.2.1 在 DSH rc.5 隔离宿主的假 provider 端到端验证，并修复两个视图问题：从「对话」切到「上下文」时页面落在中间，以及上下文页内可误触「对话」页的宽度拖拽把手；alpha 版本只做静态接口审查，不实机测试也不承诺兼容。它替换四个内置预设中的压缩后端和命令入口；不应与自定义预设补丁或其他压缩引擎叠加。请通过插件管理器安装，不要手改生产 profile 文件。
+请通过插件管理器安装。本插件接管四个内置预设中的压缩后端和相应命令。自定义预设或其他压缩引擎可能与它冲突。
 
 卸载／回退：在插件管理器停用或删除 **上下文监控** bundle，不会改写会话历史。若要恢复独立压缩插件，先确认内置后端已停用，再单独启用它。开发目录安装后被 profile 链接引用，**不要移动或删除该目录**。
 

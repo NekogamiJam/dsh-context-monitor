@@ -6,7 +6,8 @@ const source=readFileSync(new URL('../client.js',import.meta.url),'utf8');
 
 test('native ACP settings page uses shared volatile form and CAS mutation',()=>{
   assert.match(source,/configForms\.get\(['"]context-monitor-acp['"]\)/);
-  assert.match(source,/mutate\(\[\{op:['"]set['"],path:\[['"]acp['"]\],value\}\],draftRevision\)/);
+  assert.ok(source.includes('form.mutate(ops,draftRevision)'));
+  assert.ok(source.includes("path:['showAcpCommandShortcuts'],value:shortcutValue"));
   assert.match(source,/acpRebase/);
   assert.match(source,/setDraftRevision\(snapshot\.revision\)/);
   for(const field of ['enabled','nudgeMinContextLimitPct','nudgeMaxContextLimitPct','nudgeEmergencyThresholdPct','autoNudge','autoTools','autoCommand','autoModelContextLimit','modelContextLimit','maxOverflowRetries','coreOverrides','prompts'])assert.match(source,new RegExp(field));
@@ -41,16 +42,6 @@ test('an accepted Apply revision can settle beyond the immediate status polls',(
   assert.match(source,/disabled:saving\|\|snapshot\.status/);
 });
 
-test('ACP rows use the native command group and stage canonical text only in an empty composer',()=>{
-  assert.match(source,/ctx\.commandUi\.register/);
-  assert.doesNotMatch(source,/inputTriggers\.registerSource/);
-  assert.match(source,/name:`acp-prune \$\{verb\}`/);
-  assert.match(source,/input\.setDraft\(`\/acp-prune \$\{verb\} `/);
-  assert.match(source,/state\.draft\.trim\(\)\|\|state\.attachmentIds\.length/);
-  const commands=source.slice(source.indexOf('function registerAcpCommands()'),source.indexOf('ctx.effect(registerAcpCommands)'));
-  assert.doesNotMatch(commands,/\.notify\(/,'menu picks must not leave a composer notice');
-  for (const field of ['acpStatusUsage','acpCompressUsage','acpDecompressUsage']) assert.match(source,new RegExp(field));
-});
 test('monitor uses the actual session backend independently of profile settings',()=>{
   const monitor=source.slice(source.indexOf('function Monitor('),source.indexOf('function View('));
   assert.match(monitor,/readSessionAcpStatus\(props\.sessionId\)/);

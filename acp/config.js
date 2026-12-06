@@ -73,5 +73,5 @@ export function makeHostConfig(z) {
   // transform source to a CSP-restricted client. Host checks the real leaf.
   const wire = z.any().default({}).volatile();
   Object.defineProperty(acp,'toJSON',{value:()=>wire.toJSON()});
-  return z.object({acp});
+  return z.object({acp,showAcpCommandShortcuts:z.boolean().default(false).volatile()});
 }

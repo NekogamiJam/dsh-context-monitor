@@ -136,6 +136,10 @@
         name: '@deepseek-ai/dsh-tool-present'
       - id: tool-office
         name: '@deepseek-ai/dsh-tool-office'
+        disabled: !!js "Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
+      - id: tool-document
+        name: '@deepseek-ai/dsh-tool-document'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
       - id: tool-plugin-manager
         name: '@deepseek-ai/dsh-plugin-manager/tools'
         disabled: !!js "!ctx.get('profileContext')"
@@ -268,10 +272,18 @@
           searchTimeoutMs: 60000
       - id: tool-executor-ptc
         name: '@deepseek-ai/dsh-tool-executor-ptc'
+        disabled: !!js "Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-registry-ptc')"
+      - id: tool-registry-ptc
+        name: '@deepseek-ai/dsh-tool-registry-ptc'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-registry-ptc')"
       - id: present
         name: '@deepseek-ai/dsh-tool-present'
       - id: tool-office
         name: '@deepseek-ai/dsh-tool-office'
+        disabled: !!js "Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
+      - id: tool-document
+        name: '@deepseek-ai/dsh-tool-document'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
       - id: tool-plugin-manager
         name: '@deepseek-ai/dsh-plugin-manager/tools'
         disabled: !!js "!process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version.startsWith('0.2.3-') || !ctx.get('profileContext')"

@@ -92,7 +92,29 @@ try {
     const describe=async peer=>(await rpc(peer,'settings','describe')).namespaces.find(row=>row.ns===ns);
     const edit=(peer,row,value)=>rpc(peer,'settings','mutate',{ns,ops:[{op:'set',path:['acp'],value}],expectedRevision:row.revision});
     try {
-      const before=await describe(a), stale=await describe(b);
+      let before=await describe(a), stale=await describe(b);
+      if(process.argv.includes('--shortcuts-check')){
+        assert.equal(before.value.showAcpCommandShortcuts,false);
+        const statusBefore=acp.status();
+        const descriptorBefore=agents.map(agent=>ctx.commands.list(agent).find(row=>row.name==='acp-prune'));
+        const setShortcuts=(peer,row,value)=>rpc(peer,'settings','mutate',{
+          ns,expectedRevision:row.revision,ops:[{op:'set',path:['showAcpCommandShortcuts'],value}],
+        });
+        const shown=await setShortcuts(a,before,true);
+        assert.ok(shown.revision>before.revision);
+        assert.equal((await describe(b)).value.showAcpCommandShortcuts,true);
+        assert.deepEqual((await describe(b)).value.acp,before.value.acp);
+        await assert.rejects(setShortcuts(b,stale,false),error=>error.code==='settings/conflict');
+        await assert.rejects(setShortcuts(b,await describe(b),'true'),error=>error.code==='settings/rejected');
+        await acp.c.idle();
+        assert.deepEqual(acp.status(),statusBefore,'appearance-only writes must not restart the backends');
+        assert.deepEqual(agents.map(agent=>ctx.commands.list(agent).find(row=>row.name==='acp-prune')),descriptorBefore);
+        assert.equal((await execute(agents[0],'/acp-prune status')).result.kind,'success');
+        await setShortcuts(b,await describe(b),false);
+        assert.equal((await describe(a)).value.showAcpCommandShortcuts,false);
+        console.log('pass: native settings defaults off, persists both values across peers, preserves backend and original command');
+      }
+      before=await describe(a); stale=await describe(b);
       assert.equal(stale.revision,before.revision);
       const changed={...before.value.acp,enabled:false,nudgeMinContextLimitPct:.30,nudgeMaxContextLimitPct:.50,nudgeEmergencyThresholdPct:.70};
       const committed=await edit(a,before,changed);

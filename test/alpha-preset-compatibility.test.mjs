@@ -19,7 +19,11 @@ function fixture(version) {
   const root=mkdtempSync(join(tmpdir(),'dcm-dsh-alpha-preview-'));
   const dsh=join(root,'node_modules','@deepseek-ai','dsh');
   const preset=join(root,'node_modules','@deepseek-ai','dsh-agent-preset');
-  mkdirSync(dsh,{recursive:true});mkdirSync(preset,{recursive:true});
+  const web=join(root,'node_modules','@deepseek-ai','dsh-web-app');
+  mkdirSync(dsh,{recursive:true});mkdirSync(preset,{recursive:true});mkdirSync(web,{recursive:true});
+  const renamed=['0.2.3-alpha.3','0.2.3-alpha.4'].includes(version);
+  const dependencies=Object.fromEntries((renamed?['tool-document','tool-registry-ptc']:['tool-office','tool-executor-ptc']).map(tool=>[`@deepseek-ai/dsh-${tool}`,version]));
+  writeFileSync(join(web,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh-web-app',exports:{'./package.json':'./package.json'},dependencies}));
   writeFileSync(join(dsh,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh',version,exports:{'./package.json':'./package.json'}}));
   writeFileSync(join(preset,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh-agent-preset',exports:{'./package.json':'./package.json'}}));
   return {root,baseUrl:join(root,'loader.mjs')};
@@ -30,10 +34,17 @@ test('0.2.3-only Cordis preset deltas leave the rc.5 composition unchanged',()=>
   assert.ok(patch.includes(`disabled: !!js "${ptcPluginManagerDisabled}"`));
   assert.ok(patch.includes(`config: !!js "${ptcSkillsConfig}"`));
   assert.ok(patch.includes(`config: !!js "${cordisSkillsConfig}"`));
-  for(const version of ['0.2.2-rc.5','0.2.3-alpha.1','0.2.3-alpha.2']){
+  for(const version of ['0.2.2-rc.5','0.2.3-alpha.1','0.2.3-alpha.2','0.2.3-alpha.3','0.2.3-alpha.4']){
     const f=fixture(version);
     try {
       const alpha=version.startsWith('0.2.3-');
+      const renamed=['0.2.3-alpha.3','0.2.3-alpha.4'].includes(version);
+      for(const tool of ['tool-document','tool-registry-ptc']){
+        const hasTool=`Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-${tool}')`;
+        assert.ok(patch.includes(`disabled: !!js "${hasTool}"`));
+        assert.ok(patch.includes(`disabled: !!js "!${hasTool}"`));
+        assert.equal(evaluate(hasTool,f.baseUrl),renamed,`${version}: selects ${tool} only when shipped`);
+      }
       assert.equal(evaluate(toolCordisDisabled,f.baseUrl),!alpha,`${version}: Cordis tool visibility`);
       assert.equal(evaluate(ptcPluginManagerDisabled,f.baseUrl,{get:key=>key==='profileContext'}),!alpha,`${version}: PTC plugin manager with profile`);
       assert.equal(evaluate(ptcPluginManagerDisabled,f.baseUrl),true,`${version}: PTC plugin manager without profile`);

@@ -31,11 +31,15 @@ window.__ModuleLoader__.load({
       trendData: '查看近期请求数据', seq: '日志 seq', input: '总输入', cache: '缓存读', sampleHit: '缓存读比例', route: '路线',
       readonly: '只读', pending: '请求进行中时显示上一结算样本', historical: '包含继承的历史事件，不是当前子会话的独立账单',
       settingsTitle:'上下文监控',acpWarning:'不建议同时启用其他上下文压缩插件，以免发生冲突。',acpConflict:'检测到其他压缩后端。请先在插件管理器中停用冲突插件。',acpUnmanaged:'有未接入内置 ACP 的预设或旧会话修订；未切换后端。',acpActivationFailed:'后端切换失败，请检查有效的 profile 与预设配置。',acpInvalidAdvanced:'高级 ACP 配置无效，保留上一套有效设置。',acpAdvancedWarning:'不理解这些选项时请保留默认值。',acpApplied:'设置已应用。',acpSuperseded:'此设置已被另一次修改取代。',acpSavedBlocked:'设置已保存，但内置 ACP 未能按请求启用。', settingsDescription:'配置本机 DSH 的 ACP 行为；保存的是 Host 设置草稿，不会执行 JavaScript。', acpLoading:'正在读取 ACP 设置…', acpUnavailable:'Host 尚未提供 context-monitor-acp 设置或当前连接不可写。', acpEnabled:'启用 ACP', acpAutoNudge:'自动提醒', acpAutoTools:'自动工具', acpAutoCommand:'自动命令', acpAutoModel:'自动模型上下文上限', acpLimit:'模型上下文上限（留空表示不提交字段）', acpRetries:'溢出重试次数', acpThresholds:'Nudge 阈值（最小 / 最大 / 紧急）', acpPreset:'预设', acpCustom:'自定义',preserveHelp:'尽量保留上下文，接近上限才提醒。',relaxedHelp:'轻度压缩，比 preserve 稍早提醒。',balancedHelp:'默认平衡，与原插件的开箱阈值一致。',efficientHelp:'更勤修剪，减少 token 占用。',aggressiveHelp:'更早、更频繁地压缩。', acpApply:'应用', acpDiscard:'撤销草稿', acpDirty:'有未应用草稿', acpSaved:'设置已写入；正在等待 Host 生效状态。', acpSaveFailed:'应用失败或版本冲突；草稿已保留，请核对后重试。', acpStatusUnavailable:'运行状态不可用；不代表应用成功。', acpEffective:'有效', acpBlocked:'被阻止', acpPending:'切换中 / 等待 Host', acpPhase:'Host 阶段', acpReason:'原因', acpAdvanced:'高级选项',acpResetAdvanced:'恢复高级默认值', acpCoreOverrides:'coreOverrides JSON', acpPrompts:'prompts JSON', acpInvalidJson:'JSON 格式无效。', acpInvalidNumber:'数值无效。', acpStatus:'状态',acpStatusUsage:'查看压缩块和当前占用，无需参数',acpCompressUsage:'压缩范围：起始 seq、结束 seq、摘要',acpDecompressUsage:'读取压缩块：块 ID [偏移] [条数]', acpCompress:'压缩', acpDecompress:'解压', acpHint:'通过 Host 的 /acp-prune 命令提交；选取菜单项会进入命令模式。', builtInAcp:'内置 ACP', thirdParty:'第三方供应方', acpRebase:'保留草稿并基于最新版本重试', acpRequested:'请求启用', upstream:'上游项目',
+       acpShortcuts:'显示 ACP 命令快捷项',
+       acpShortcutsHelp:'一起显示 status、compress 和 decompress，仅在斜杠菜单显示 /acp-prune 时出现。',
        sessionBackend:'压缩后端', sessionBuiltin:'内置 ACP（billion-context-dsh）', sessionStock:'DSH 原生压缩', sessionExternal:'外部压缩后端', sessionSwitching:'切换中', sessionNone:'当前会话未加载', sessionUnknown:'当前会话未确认', acpProfileScope:'此处显示全局设置。当前会话实际使用的后端请查看「上下文」。', checkBackend:'重新检测',
     };
     const en = {
       tab:'Context',title:'Context',subtitle:'Read-only telemetry · never alters compaction, caching or requests',loading:'Reading host projection…',noProjection:'Monitor projection unavailable. Check the host plugin and refresh. Conversation remains available.',current:'Projected context',last:'Latest request input',requests:'Recorded usage samples',totalInput:'Cumulative input (host)',cacheRead:'Cache reads (host)',output:'Output (host)',hit:'Cache-read share in range',window:'Context window',unavailable:'No data',unknownValue:'Unknown',estimate:'Host estimate, not outgoing measurement',actual:'Provider usage · excludes output',pressureNote:'Projection uses DSH contextPressure. Latest input uses provider usage. Numerator and capacity may be sampled at different times, especially after route changes. This view does not capture HTTP requests or verify a fork’s first request.',trend:'Context history',cacheTrend:'Cache-read share history',sampleNote:'Settled requests with explicit assistant/message usage only; failed-attempt-only usage is excluded. Red dashed markers show committed native summary replacements.',inputLegend:'Total input',cacheLegend:'Cache reads',capLegend:'Current capacity (reference)',foldLegend:'Compaction',noSamples:'No settled usage samples yet. Updates during normal conversation with no additional model calls.',range:'Range',recent60:'Latest 60 samples',recent180:'Latest 180 samples',recent600:'Latest 600 samples',ratioNote:'Cache reads / (uncached input + cache reads + cache writes). This is a token share, not request hit rate, monetary savings or KV residency. Unreported cache fields stay empty.',structure:'Compaction structure',records:'Summary records',resident:'Retained',folded:'Replaced',uncommitted:'No checkpoint observed',unknownStatus:'Surface state unknown',noBlocks:'No native summary records. Old bili proxy state is not automatically imported.',search:'Filter topics or block references',all:'All tiers',generic:'Generic / unknown tier',block:'Block / topic',tier:'Tier',span:'Source range',size:'Replaced → summary estimate',parents:'Source blocks',state:'Status',time:'Time',sizeNote:'Source size is logged shadowedTokenCount; summary size is text characters / 4, not provider measured. Nested folds overlap: row sizes must not be summed as cumulative savings. No original or summary bodies are sent; topic metadata may still contain private information.',unknownLedger:'Unsupported ACP metadata version; generic summary records remain available.',partial:'History is bounded to 600 usage samples and 400 summary records. Counts and surface state may cover only retained records.',more:'Show more records',emptyFilter:'No matching compaction records.',genericBlock:'Native summary',transactionOpen:'Transaction not closed',transactionError:'Transaction recorded an error',method:'Measurement and safety',methodText:'Read-only session projections and a live backend check. The monitor does not send model requests, change prompts, or read a legacy proxy database. Generic telemetry remains available when the backend cannot be confirmed.',trendData:'Recent request data',seq:'Log seq',input:'Total input',cache:'Cache read',sampleHit:'Cache-read share',route:'Route',readonly:'Read only',pending:'While streaming, shows the previous settled sample',historical:'Includes inherited history; not a separate bill for the current child session',
       settingsTitle:'Context monitor',acpWarning:'Do not enable other context compaction plugins alongside this engine.',acpConflict:'Another compaction backend was detected. Disable the conflicting plugin first.',acpUnmanaged:'A preset or an older session revision is not managed by the built-in engine.',acpActivationFailed:'Backend switch failed. Check the effective profile and presets.',acpInvalidAdvanced:'Invalid advanced ACP settings. The last effective configuration was retained.',acpAdvancedWarning:'Keep the defaults unless you understand these options.',acpApplied:'Settings applied.',acpSuperseded:'Another edit superseded these settings.',acpSavedBlocked:'Settings saved, but the ACP engine could not activate as requested.',settingsDescription:'Configure DSH built-in ACP behavior. Advanced values are validated JSON, never executed.',acpLoading:'Loading ACP settings…',acpUnavailable:'Host does not serve context-monitor-acp settings or this connection is not writable.',acpEnabled:'Enable ACP',acpAutoNudge:'Automatic nudges',acpAutoTools:'Automatic tools',acpAutoCommand:'Automatic commands',acpAutoModel:'Automatic model context limit',acpLimit:'Model context limit (blank leaves field unset)',acpRetries:'Overflow retries',acpThresholds:'Nudge thresholds (min / max / emergency)',acpPreset:'Preset',acpCustom:'Custom',preserveHelp:'Keep more context; nudge near the limit.',relaxedHelp:'Nudge slightly earlier than preserve.',balancedHelp:'Default balance, using the original engine thresholds.',efficientHelp:'Prune more often to reduce token pressure.',aggressiveHelp:'Prune earlier and more often.',acpApply:'Apply',acpDiscard:'Discard draft',acpDirty:'Unapplied draft',acpSaved:'Settings written; waiting for Host effective status.',acpSaveFailed:'Apply failed or revision conflicted; draft preserved for review.',acpStatusUnavailable:'Runtime status unavailable; this does not mean Apply succeeded.',acpEffective:'Effective',acpBlocked:'Blocked',acpPending:'Switching / waiting for Host',acpPhase:'Host phase',acpReason:'Reason',acpAdvanced:'Advanced options',acpResetAdvanced:'Restore advanced defaults',acpCoreOverrides:'coreOverrides JSON',acpPrompts:'prompts JSON',acpInvalidJson:'Invalid JSON.',acpInvalidNumber:'Invalid number.',acpStatus:'Status',acpStatusUsage:'Show blocks and context usage; no arguments',acpCompressUsage:'Compress a range: start seq, end seq, summary',acpDecompressUsage:'Read a block: block ID [offset] [limit]',acpCompress:'Compress',acpDecompress:'Decompress',acpHint:'Submits through the Host /acp-prune command; selecting a menu item enters command mode.',builtInAcp:'Built-in ACP',thirdParty:'Third-party provider',acpRebase:'Keep draft and retry on latest revision',acpRequested:'Requested enabled',upstream:'Upstream projects',
+       acpShortcuts:'Show ACP command shortcuts',
+       acpShortcutsHelp:'Show status, compress and decompress together whenever /acp-prune appears in the slash menu.',
        sessionBackend:'Compression backend', sessionBuiltin:'Built-in ACP (billion-context-dsh)', sessionStock:'DSH native compaction', sessionExternal:'External compaction backend', sessionSwitching:'Switching', sessionNone:'Not loaded for this session', sessionUnknown:'Not confirmed for this session', acpProfileScope:'These are profile-wide settings. See Context for the current session’s actual backend.', checkBackend:'Check again',
     };
     const css = `
@@ -114,7 +118,7 @@ window.__ModuleLoader__.load({
       render(){return this.state.failed?h('div',{className:'dcm',role:'status'},h('style',null,css),this.props.fallback):this.props.children}
     }
     return {
-      inject:['slots','locale','configForms','commandUi','sessions','conversation','remote','remote.commands'],
+      inject:['slots','locale','configForms','commandUi','inputTriggers','sessions','conversation','remote','remote.commands'],
       apply(ctx) {
         ctx.effect(()=>ctx.locale.register(NS,{zh,en}));
         const t=ctx.locale.bind(NS);
@@ -151,11 +155,14 @@ window.__ModuleLoader__.load({
           const accepted=snapshot.value?.acp&&typeof snapshot.value.acp==='object'&&!Array.isArray(snapshot.value.acp)?snapshot.value.acp:{};
           const [draft,setDraft]=React.useState(null),[draftRevision,setDraftRevision]=React.useState(null),[message,setMessage]=React.useState(''),[saving,setSaving]=React.useState(false),[runtime,setRuntime]=React.useState({kind:'loading'}),[pendingRevision,setPendingRevision]=React.useState(null);
           const statusEpoch=React.useRef(0);
+           const shortcutHelpId=React.useId();
            React.useEffect(()=>{let live=true;const refresh=()=>{const read=++statusEpoch.current;void readAcpStatus().then(value=>{if(live&&read===statusEpoch.current)setRuntime(value)})};refresh();const off=ctx.remote?.$on?.('commands/change',refresh);const off2=ctx.on('connection/reset',refresh);return()=>{live=false;off?.();off2?.()}},[snapshot.revision]);
           const current={...ACP_DEFAULTS,...accepted};
-          const local=draft??{...current,coreOverridesText:JSON.stringify(current.coreOverrides??{},null,2),promptsText:JSON.stringify(current.prompts??{},null,2)};
+           const showShortcuts=snapshot.value?.showAcpCommandShortcuts===true;
+          const draftBase=()=>({...current,showAcpCommandShortcuts:showShortcuts,coreOverridesText:JSON.stringify(current.coreOverrides??{},null,2),promptsText:JSON.stringify(current.prompts??{},null,2)});
+          const local=draft??draftBase();
           const preset=Object.entries(PRESETS).find(([,values])=>values.every((value,i)=>value===[local.nudgeMinContextLimitPct,local.nudgeMaxContextLimitPct,local.nudgeEmergencyThresholdPct][i]))?.[0]??'custom'; const dirty=draft!==null;
-          const draftBase=()=>({...current,coreOverridesText:JSON.stringify(current.coreOverrides??{},null,2),promptsText:JSON.stringify(current.prompts??{},null,2)});
+
           const stage=update=>{if(draft===null)setDraftRevision(snapshot.revision);setDraft(old=>typeof update==='function'?update(old??draftBase()):update)};
           const setField=(key,value)=>{stage(old=>({...old,[key]:value}))};
           const usePreset=name=>{const values=PRESETS[name];stage(old=>({...old,nudgeMinContextLimitPct:values[0],nudgeMaxContextLimitPct:values[1],nudgeEmergencyThresholdPct:values[2]}))};
@@ -167,13 +174,24 @@ window.__ModuleLoader__.load({
             const value={...accepted,enabled:Boolean(local.enabled),nudgeMinContextLimitPct:min,nudgeMaxContextLimitPct:max,nudgeEmergencyThresholdPct:emergency,autoNudge:Boolean(local.autoNudge),autoTools:Boolean(local.autoTools),autoCommand:Boolean(local.autoCommand),autoModelContextLimit:Boolean(local.autoModelContextLimit),maxOverflowRetries:retries,coreOverrides,prompts};
             const limit=String(local.modelContextLimit??'').trim();if(limit!==''){const parsed=Number(limit);if(!Number.isSafeInteger(parsed)||parsed<=0){setMessage(t('acpInvalidNumber'));return}value.modelContextLimit=parsed}else delete value.modelContextLimit;
             if(typeof draftRevision!=='number'){setMessage(t('acpUnavailable'));return}
+            const shortcutValue=local.showAcpCommandShortcuts===true;
+            const configured={...current,coreOverrides:current.coreOverrides??{},prompts:current.prompts??{}};
+            const sameJson=(a,b)=>JSON.stringify(stableJson(a))===JSON.stringify(stableJson(b));
+            const acpChanged=!sameJson(value,configured);
+            const shortcutsChanged=shortcutValue!==showShortcuts;
+            const ops=[];
+            if(acpChanged)ops.push({op:'set',path:['acp'],value});
+            if(shortcutsChanged)ops.push({op:'set',path:['showAcpCommandShortcuts'],value:shortcutValue});
+            if(ops.length===0){setDraft(null);setDraftRevision(null);setMessage('');return;}
             setSaving(true);setMessage('');setPendingRevision(null);
             try{
-              const ok=await form.mutate([{op:'set',path:['acp'],value}],draftRevision);
+              const ok=await form.mutate(ops,draftRevision);
               if(!ok){setMessage(t('acpSaveFailed'));return}
               const latest=form.getSnapshot();
-              if(!latest.value?.acp||JSON.stringify(stableJson(latest.value.acp))!==JSON.stringify(stableJson(value))){setMessage(t('acpSaveFailed'));return}
-              setDraft(null);setDraftRevision(null);setPendingRevision(latest.revision);setRuntime({kind:'loading'});setMessage(t('acpPending'));
+              if((acpChanged&&!sameJson(latest.value?.acp,value)) || (shortcutsChanged&&latest.value?.showAcpCommandShortcuts!==shortcutValue)){setMessage(t('acpSaveFailed'));return}
+              setDraft(null);setDraftRevision(null);
+              if(!acpChanged){setMessage(t('acpApplied'));return;}
+              setPendingRevision(latest.revision);setRuntime({kind:'loading'});setMessage(t('acpPending'));
               let finalStatus={kind:'unavailable'};
               for(let i=0;i<8;i++){
                 const read=++statusEpoch.current;
@@ -197,7 +215,7 @@ window.__ModuleLoader__.load({
            },[pendingRevision,saving,snapshot.revision,status,t]);
            const reasonKeys={'external-compaction':'acpConflict','unmanaged-preset':'acpUnmanaged','loader-unavailable':'acpUnavailable','activation-failed':'acpActivationFailed','invalid-advanced-config':'acpInvalidAdvanced'};
            const reason=status?.reason?(reasonKeys[status.reason]?t(reasonKeys[status.reason]):t('acpBlocked')):'—';
-          const bool=(key,label)=>h('label',{className:'dcm-control'},h('input',{type:'checkbox',checked:Boolean(local[key]),onChange:e=>setField(key,e.target.checked)}),h('span',null,label));
+          const bool=(key,label,descriptionId)=>h('label',{className:'dcm-control'},h('input',{type:'checkbox',checked:Boolean(local[key]),onChange:e=>setField(key,e.target.checked),'aria-describedby':descriptionId}),h('span',null,label));
           const number=(key,label,step='1',minValue='0',maxValue)=>h('label',{className:'dcm-control dcm-control-stack'},h('span',null,label),h('input',{type:'number',step,min:minValue,...(maxValue?{max:maxValue}:{}),value:local[key]??'',onChange:e=>setField(key,e.target.value===''?'':Number(e.target.value))}));
           return h('div',{className:'dcm dcm-settings'},h('style',null,css),h('div',{className:'dcm-inner'},
             h('header',null,h('h2',null,t('settingsTitle')),h('p',{className:'dcm-muted'},t('settingsDescription')),h('p',{className:'dcm-muted'},t('acpProfileScope')),h('p',{role:'note',className:'dcm-note'},t('acpWarning')),h('p',{className:'dcm-muted'},t('upstream'),': ',h('a',{href:'https://github.com/ranxianglei/acp-kernel',target:'_blank',rel:'noreferrer'},'acp-kernel'),' · ',h('a',{href:'https://github.com/ranxianglei/billion-context',target:'_blank',rel:'noreferrer'},'billion-context'))),
@@ -213,6 +231,8 @@ window.__ModuleLoader__.load({
             snapshot.status!=='ready'?h('p',{role:'status'},t(snapshot.status==='loading'?'acpLoading':'acpUnavailable')):null,
             h('fieldset',{disabled:saving||snapshot.status!=='ready'||!snapshot.writable},h('legend',null,t('settingsTitle')),
               bool('enabled',t('acpEnabled')),
+              bool('showAcpCommandShortcuts',t('acpShortcuts'),shortcutHelpId),
+              h('p',{id:shortcutHelpId,className:'dcm-muted'},t('acpShortcutsHelp')),
 
               h('label',{className:'dcm-control dcm-control-stack'},h('span',null,t('acpPreset')),h('select',{value:preset,onChange:e=>e.target.value==='custom'?null:usePreset(e.target.value)},h('option',{value:'custom'},t('acpCustom')),...Object.keys(PRESETS).map(name=>h('option',{key:name,value:name},name)))),
               h('p',{className:'dcm-muted'},preset==='custom'?t('acpThresholds'):t(preset+'Help')),
@@ -223,36 +243,75 @@ window.__ModuleLoader__.load({
             h('div',{className:'dcm-bar'},h('span',{role:'status',className:message.includes('失败')||message.includes('failed')?'dcm-note':'dcm-muted'},message|| (dirty?t('acpDirty'):'')),h('div',null,h('button',{type:'button',disabled:!dirty||saving,onClick:()=>{setDraft(null);setDraftRevision(null);setMessage('')}},t('acpDiscard')),message===t('acpSaveFailed')&&typeof snapshot.revision==='number'?h('button',{type:'button',disabled:saving,onClick:()=>{setDraftRevision(snapshot.revision);setMessage('')}},t('acpRebase')):null,' ',h('button',{type:'button',disabled:!dirty||saving||!snapshot.writable,onClick:apply},saving?t('acpPending'):t('acpApply'))))
           ));
         }
-        function registerAcpCommands(){
-           let live=true, epoch=0, active=false;
-           const form=ctx.configForms.get(ACP_FORM);
-           const refresh=()=>{
-             const id=++epoch;
-             void readAcpStatus().then(result=>{if(live&&id===epoch)active=result.kind==='ready'&&result.value.phase==='on'&&result.value.effectiveEnabled});
-           };
-           const available=session=>{
-             const acp=form.getSnapshot().value?.acp;
-             return active&&acp?.enabled===true&&acp?.autoCommand===true&&ctx.sessions.subagentAddress(session.sessionId)===undefined;
-           };
-           const commands=[['status','acpStatusUsage'],['compress','acpCompressUsage'],['decompress','acpDecompressUsage']];
-           const disposers=commands.map(([verb,usage])=>ctx.commandUi.register({
-             name:`acp-prune ${verb}`,description:()=>t(usage),available,
-             ui:{kind:'action',run(session){
-               if(!available(session))return;
-               const binding=ctx.sessions.binding(session.sessionId);
-               if(!binding)return;
-               const input=ctx.conversation.input.for(binding.ctx);
-               const state=input.state.getSnapshot();
-               if(state.draft.trim()||state.attachmentIds.length)return;
-               input.setDraft(`/acp-prune ${verb} `);
-               input.focus();
-             }},
-           }));
-           disposers.push(form.subscribe(refresh),ctx.remote.$on('commands/change',refresh),ctx.on('connection/reset',refresh));
-           refresh();
-           return()=>{live=false;for(const dispose of disposers)dispose?.();};
-         }
-         ctx.effect(registerAcpCommands);
+        function attachAcpShortcuts() {
+          // rc.5 has no public hook to extend the already-filtered command rows.
+          // Use the registered native source for both the launcher and typed '/'.
+          // If the host's internal source shape changes, leave that source alone.
+          const registry=ctx.get('inputTriggers')?.live;
+          const sources=Array.isArray(registry?.sources)
+            ? registry.sources.filter(source=>source.trigger==='/'&&source.name==='command') : [];
+          const [source]=sources;
+          if(sources.length!==1 || typeof source.matchSpace!=='function')return;
+          const candidates=Object.getOwnPropertyDescriptor(source,'candidates');
+          const onPick=Object.getOwnPropertyDescriptor(source,'onPick');
+          if(!candidates?.writable || typeof candidates.value!=='function' ||
+             !onPick?.writable || typeof onPick.value!=='function')return;
+
+          const form=ctx.configForms.get(ACP_FORM);
+          const offered=new WeakMap();
+          const shortcuts=[['status','acpStatusUsage'],['compress','acpCompressUsage'],['decompress','acpDecompressUsage']];
+          let active=true;
+          const enabled=()=>{
+            const snapshot=form.getSnapshot();
+            return active&&snapshot.status==='ready'&&snapshot.value?.showAcpCommandShortcuts===true;
+          };
+          async function withShortcuts(session,request) {
+            const rows=await candidates.value.call(this,session,request);
+            if(!enabled() || request.signal.aborted || !Array.isArray(rows))return rows;
+            const parentIndex=rows.findIndex(row=>row.name==='acp-prune'&&typeof row.hint==='string');
+            if(parentIndex<0)return rows;
+            const names=new Set(rows.map(row=>row.name));
+            const parent=rows[parentIndex];
+            const extra=shortcuts.map(([verb,usage])=>({name:`acp-prune ${verb}`,description:t(usage),...(parent.section===undefined?{}:{section:parent.section})}));
+            if(extra.some(row=>names.has(row.name)))return rows;
+            for(const row of extra)offered.set(row,session.sessionId);
+            return [...rows.slice(0,parentIndex+1),...extra,...rows.slice(parentIndex+1)];
+          }
+          function pickShortcut(pick) {
+            if(!offered.has(pick.candidate))return onPick.value.call(this,pick);
+            if(!enabled() || pick.position!=='leading' || pick.via!=='menu' || pick.action!=='pick' ||
+               offered.get(pick.candidate)!==pick.session.sessionId ||
+               source.matchSpace(pick.session,'/acp-prune')?.claim?.name!=='acp-prune')return;
+            // Stage only text. The native controller applies its draft-revision
+            // guard, and native command admission handles an eventual Submit.
+            return {text:`/${pick.candidate.name} `};
+          }
+          source.candidates=withShortcuts;
+          source.onPick=pickShortcut;
+
+          const refresh=()=>{
+            const controllers=registry.controllers?.values;
+            if(typeof controllers?.[Symbol.iterator]==='function'){
+              for(const controller of controllers)controller.refreshOpenMenu?.();
+            }
+          };
+          let wasEnabled=enabled();
+          const stop=form.subscribe(()=>{
+            const now=enabled();
+            if(now===wasEnabled)return;
+            wasEnabled=now;
+            refresh();
+          });
+          refresh();
+          return()=>{
+            active=false;
+            stop();
+            if(source.candidates===withShortcuts)source.candidates=candidates.value;
+            if(source.onPick===pickShortcut)source.onPick=onPick.value;
+            refresh();
+          };
+        }
+        ctx.effect(attachAcpShortcuts);
          ctx.slots.inject('settings.section',()=>ctx.slots.register({name:'settings.section',id:'context-monitor-acp',order:35,label:()=>t('settingsTitle'),locale:NS},AcpSettings));
         function Monitor(props){
           const t = props.t;

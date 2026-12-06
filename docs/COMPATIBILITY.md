@@ -1,5 +1,12 @@
 # DSH compatibility / DSH 版本兼容性
 
+## v0.2.3：rc.5 运行验证与 alpha.4 静态适配
+
+官方 npm 的 `latest` 为 **0.2.2-rc.5**，`alpha` 为 **0.2.3-alpha.4**。rc.5 通过隔离 Web 宿主回归。alpha.4 的结论来自公开发布包的源码和清单，运行兼容性待验证。版本范围和依赖围栏沿用 v0.2.2。alpha.4 的宿主要求 Node `^24.22.3 || >=26.13.1`。参见 [npm 发布清单](https://www.npmjs.com/package/@deepseek-ai/dsh/v/0.2.3-alpha.4)。
+
+- 从 alpha.3 起，标准与 PTC 预设使用 `dsh-tool-document`，PTC 使用 `dsh-tool-registry-ptc`。插件按 Web 宿主清单选择这两对新旧工具模块。rc.5 仍使用 `dsh-tool-office` 和 `dsh-tool-executor-ptc`。
+- rc.5 与 alpha.4 都通过原生 `command` 来源产生菜单候选。快捷项跟随该来源筛选后的 `/acp-prune` 行。若未来版本更改内部来源结构，三个扩展快捷项会保持隐藏。
+
 ## v0.2.2：已验证基线与预发布试用范围
 
 v0.2.2 is a UI-only fix release on top of v0.2.1: it resets the shared conversation scrollport when the context tab mounts, so the tab no longer opens at the chat tab's leftover offset. The host-version fence, peers and runtime guarantees are unchanged from v0.2.1.
