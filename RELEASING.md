@@ -24,6 +24,15 @@ If npm succeeds but GitHub Release fails, rerun the failed jobs on the same tag.
 
 The market reads npm metadata on its own refresh cycle; there is no per-release catalog edit. The stable fallback URL follows the GitHub latest Release, so it does not supply fixed-tag `releaseManifest` metadata.
 
+## Note for v0.3.1
+
+`0.3.0` is already npm `latest`, so this release takes `0.3.1` for the same reason as above (the workflow accepts an existing npm version only when the archive bytes match, and never moves `latest` backwards). Besides the lineage drill-back fix, v0.3.1 **changes the declared host range**, which is why the docs needed a full re-check rather than a version bump:
+
+- `engines.dsh` and every `@deepseek-ai/dsh-*` peer go from `0.2.2-rc.5 || >=0.2.3-0 <0.2.3` to `>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.2.4-0`.
+- The range **must stay split per patch tuple**. A single `>=0.2.2-0 <0.2.4-0` does NOT match `0.2.3-alpha.1`, because semver only admits a prerelease when a comparator carries the same `major.minor.patch`. `test/compatibility.test.mjs` pins this and will fail if the range is "simplified" back.
+- `@deepseek-ai/schemastery` covers three lines (`3.18.6-*`, `3.19.0`, `3.20.0-*`) because the published 0.2.2 and 0.2.3 hosts really depend on those three.
+- **rc.5 is still the only runtime-verified host.** Do not let the wider range be described anywhere as full runtime support; `docs/COMPATIBILITY.md` and `docs/BUILT-IN-ACP.md` state the install-and-try vs. verified split explicitly.
+
 ## Note for v0.3.0
 
 `0.2.3` was published on 2026-12-06 and npm `latest` already resolves to it, so this release had to take a new version rather than reuse it: the workflow accepts an existing npm version only when the archive bytes match, and it never moves `latest` backwards. The version is `0.3.0` because the release changes the compaction view, the projection payload (`stateVersion` 1 → 2, new `summaryText`) and the unload path.

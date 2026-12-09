@@ -1,5 +1,11 @@
 # Verification and privacy notes
 
+## v0.3.1: lineage back fix, widened host range
+
+- `client.js` drill-back now restores the ancestor anchor it pops. The v0.3.0 form read the post-pop stack top, which is `null` at depth 1 and closed the dialog. Regression suite `test/lineage-back.test.mjs` exercises single-level, multi-level, empty-stack and drill-in paths.
+- Host fence widened from `0.2.2-rc.5 || >=0.2.3-0 <0.2.3` to `>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.2.4-0`, covering every released 0.2.2-* and 0.2.3-* prerelease. `@deepseek-ai/schemastery` widened to the three dependency lines actually shipped by those hosts. **rc.5 remains the only runtime-verified host**; no 0.2.2 alpha/earlier-rc or 0.2.3 host was launched.
+- Tests: 120/120 pass (semver, `node --check`, unit and source-extraction suites).
+
 ## v0.3.0: unload deadlock fix, block cards, lineage drill-down, summary reader
 
 - **Deadlock fix.** `AcpCoordinator` used to await `drain()` — the Host's `agent.whenIdle()` for every busy Agent — inside the apply/dispose chain. Unloading, removing or overwriting the bundle while a turn was running therefore waited for that very turn, which was itself waiting for the unload: the Host froze. `dispose()` now aborts the drain wait (`interruptDrain`) instead of waiting for it, and `#apply` re-checks the closed flag before swapping backends. Covered by `test/acp-coordinator.test.mjs` "dispose interrupts a drain stuck on an Agent turn instead of deadlocking unload", which fails against the old code by timing out.

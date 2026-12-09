@@ -469,8 +469,10 @@ window.__ModuleLoader__.load({
           const dialogList=dialogAnchor?orderForDialog(dialogAnchor,absorbedBy(dialogAnchor)):[];
           // Drilling into a row pushes the previous anchor, so "返回" walks the
           // same chain back instead of dropping the reader out of the dialog.
+          // The stack holds the ANCESTORS: back must restore the anchor it pops,
+          // never the one exposed AFTER popping (which is what closed the dialog).
           const drillInto=id=>{setDialogStack(stack=>[...stack,dialogBlock]);setDialogBlock(id);};
-          const drillBack=()=>{setDialogStack(stack=>{const next=stack.slice(0,-1);setDialogBlock(next.at(-1)??null);return next;});};
+          const drillBack=()=>{setDialogStack(stack=>{if(!stack.length)return stack;setDialogBlock(stack[stack.length-1]);return stack.slice(0,-1);});};
           const closeDialog=()=>{setDialogStack([]);setDialogBlock(null);};
           const canGoBack=dialogStack.length>0;
           const lineageDialog=dialogAnchor?h('div',{className:'dcm-dialog',role:'presentation',onClick:event=>{if(event.target===event.currentTarget)closeDialog()},onKeyDown:event=>{if(event.key==='Escape')closeDialog()}},
