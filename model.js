@@ -2,6 +2,9 @@
 export const KEY = 'localContextMonitor';
 export const MAX_SAMPLES = 600;
 export const MAX_BLOCKS = 400;
+// Summary bodies are carried for the on-click reader only. They stay bounded so
+// the projection payload and its session-list cost cannot grow without limit.
+export const MAX_SUMMARY_CHARS = 4000;
 const number = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const string = (value, max = 160) => typeof value === 'string' ? value.slice(0, max) : null;
 export const initialState = () => ({ provider: null, model: null, contextWindow: null, samples: [], blocks: [], sampleCount: 0, blockCount: 0, droppedSamples: 0, droppedBlocks: 0, malformedLedgers: 0 });
@@ -69,10 +72,15 @@ export function fold(state, event) {
       if (state.blocks.some(block => block.id === id)) return state;
       const ledger = readLedger(data.rawOutput);
       const chars = Array.isArray(data.summary) ? data.summary.reduce((n, b) => n + (b?.type === 'text' && typeof b.text === 'string' ? b.text.length : 0), 0) : null;
+      // Join the text parts once; the reader shows this body, the estimate counts its length.
+      const summaryText = Array.isArray(data.summary)
+        ? data.summary.filter(b => b?.type === 'text' && typeof b.text === 'string').map(b => b.text).join('\n').trim()
+        : '';
       const block = {
         id, seq: number(event.seq), time: number(event.time),
         acp: ledger?.supported === true, ledgerUnsupported: ledger?.supported === false,
         tier: ledger?.tier ?? null, ref: ledger?.kernelBlockId ?? null, topic: ledger?.topic ?? null, parents: ledger?.parents ?? [],
+        summaryText: summaryText ? summaryText.slice(0, MAX_SUMMARY_CHARS) : null,
         start: number(data.shadowedRange?.start), end: number(data.shadowedRange?.end),
         messages: Array.isArray(data.shadowedSeqs) ? data.shadowedSeqs.length : null,
         originalTokens: number(data.shadowedTokenCount), summaryTokensEstimate: chars === null ? null : Math.ceil(chars / 4),

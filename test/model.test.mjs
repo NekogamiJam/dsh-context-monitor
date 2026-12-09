@@ -293,6 +293,43 @@ test('fold: summary → uncommitted generic block (no Kiva)', () => {
   assert.equal(b.summaryTokensEstimate, 10); // ceil(40/4)
 });
 
+test('fold: summary carries a bounded body for the reader', () => {
+  const s = withBlock('c1');
+  const b = s.blocks.at(-1);
+  assert.equal(b.summaryText, 'x'.repeat(40));
+});
+
+test('fold: summary body joins text parts and drops the rest', () => {
+  let s = initialState();
+  s = fold(s, ev('compaction/summary', {
+    compactionId: 'c1',
+    summary: [{ type: 'text', text: 'first' }, { type: 'image' }, { type: 'text', text: 'second' }],
+    shadowedRange: { start: 1, end: 2 },
+    shadowedSeqs: [1, 2],
+    shadowedTokenCount: 10,
+  }));
+  assert.equal(s.blocks.at(-1).summaryText, 'first\nsecond');
+});
+
+test('fold: summary body is capped and empty bodies stay null', () => {
+  let s = initialState();
+  s = fold(s, ev('compaction/summary', {
+    compactionId: 'long', summary: [{ type: 'text', text: 'y'.repeat(9000) }],
+    shadowedRange: { start: 1, end: 2 }, shadowedSeqs: [1, 2], shadowedTokenCount: 10,
+  }));
+  s = fold(s, ev('compaction/summary', {
+    compactionId: 'empty', summary: [{ type: 'text', text: '   ' }],
+    shadowedRange: { start: 1, end: 2 }, shadowedSeqs: [1, 2], shadowedTokenCount: 10,
+  }));
+  s = fold(s, ev('compaction/summary', {
+    compactionId: 'none',
+    shadowedRange: { start: 1, end: 2 }, shadowedSeqs: [1, 2], shadowedTokenCount: 10,
+  }));
+  assert.equal(s.blocks[0].summaryText.length, 4000);
+  assert.equal(s.blocks[1].summaryText, null);
+  assert.equal(s.blocks[2].summaryText, null);
+});
+
 test('fold: summary with Kiva T2 ledger → acp true, ref + parents carried', () => {
   const s = withBlock('c1', { kiva: true, tier: 2, parents: ['b0'] });
   const b = s.blocks.at(-1);

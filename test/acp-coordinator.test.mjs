@@ -89,3 +89,20 @@ test('a conflict discovered while draining prevents ACP admission',async()=>{
   assert.equal(a.mode,false);
   await c.dispose();
 });
+
+test('dispose interrupts a drain stuck on an Agent turn instead of deadlocking unload',async()=>{
+  let releaseDrain,paused=false;
+  const c=new AcpCoordinator({required:['a'],drain:()=>paused?new Promise(resolve=>{releaseDrain=resolve;}):undefined});
+  const a=makeScope(c);
+  c.attach('a',a);await c.idle();
+  paused=true;
+  const switching=c.request({enabled:false});
+  await setImmediate();
+  assert.equal(c.status().phase,'switching');
+  const disposed=c.dispose();
+  const finished=await Promise.race([disposed.then(()=>'disposed'),new Promise(resolve=>setTimeout(()=>resolve('timed-out'),2000))]);
+  assert.equal(finished,'disposed','unload must not wait for the blocked drain');
+  releaseDrain?.();
+  await switching;await disposed;
+  assert.equal(a.mounted,0);
+});

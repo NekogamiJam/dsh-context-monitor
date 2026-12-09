@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const NS = 'local.contextMonitor';
     const ACP_FORM = 'context-monitor-acp';
     const PRESETS = {
-      preserve: [0.55,0.78,0.93], relaxed: [0.50,0.75,0.90], balanced: [0.45,0.70,0.85], efficient: [0.40,0.60,0.78], aggressive: [0.30,0.50,0.70],
+      preserve: [0.55,0.78,0.93], relaxed: [0.50,0.75,0.90], balanced: [0.45,0.70,0.85], efficient: [0.40,0.60,0.78], aggressive: [0.30,0.50,0.70]
     };
     const ACP_DEFAULTS = { enabled:true, nudgeMinContextLimitPct:.45, nudgeMaxContextLimitPct:.70, nudgeEmergencyThresholdPct:.85, autoNudge:true, autoTools:true, autoCommand:true, autoModelContextLimit:true, maxOverflowRetries:1, coreOverrides:{}, prompts:{} };
     const stableJson = value => Array.isArray(value) ? value.map(stableJson) : value && typeof value==='object' ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableJson(value[key])])) : value;
@@ -23,8 +23,8 @@ window.__ModuleLoader__.load({
       ratioNote: '缓存读取 /（未缓存输入 + 缓存读取 + 缓存写入）。这是 token 比例，不是请求命中率、费用节省或 KV 缓存驻留率；未上报缓存字段的样本留空。',
       structure: '压缩结构', records: '摘要记录', resident: '当前保留', folded: '已被替换', uncommitted: '未见检查点', unknownStatus: '表层状态未知',
       noBlocks: '本会话没有原生压缩摘要记录。旧 bili 的代理数据库不会自动导入。', search: '筛选主题或块引用', all: '所有层级', generic: '通用 / 未知层级',
-      block: '块 / 主题', tier: '层级', span: '源范围', size: '替换规模 → 摘要估算', parents: '来源块', state: '状态', time: '时间',
-      sizeNote: '原文规模为日志 shadowedTokenCount（宿主/插件计价）；摘要按文本字符 ÷ 4 粗估，非 provider 实测。分层折叠会重复涉及旧块，禁止把各行相加当“累计节省”。不发送原文或摘要正文；主题元数据仍可能包含会话信息。',
+      block: '块 / 主题', tier: '层级', span: '源范围', size: '替换规模 → 摘要估算', parents: '来源块', showParents:'展开全部来源', hideParents:'收起', openLineage:'查看蒸馏来源', lineageTitle:'来源与层级', lineageNote:'此块蒸馏吸收了下列块。保留中的排在前面，其次按块序号排序；被替换的块仍可从会话日志恢复。', closeDialog:'关闭', backDialog:'返回', summaryTitle:'摘要正文', noSummaryBody:'此块没有可显示的摘要正文。', summaryTruncated:'摘要较长，仅显示开头部分；完整内容仍在会话日志中。', footResident:'已在表层生效', footFolded:'已并入更上层的摘要', footUncommitted:'未观察到检查点', footUnknown:'表层状态未知', state: '状态', time: '时间', noTopic:'无主题',
+      sizeNote: '原文规模为日志 shadowedTokenCount（宿主/插件计价）；摘要按文本字符 ÷ 4 粗估，非 provider 实测。分层折叠会重复涉及旧块，禁止把各行相加当“累计节省”。摘要正文只在本页按需展开，每块最多保留 4000 字符，完整内容仍在会话日志；主题与摘要都可能包含会话信息，分享截图前请先脱敏。',
       unknownLedger: '检测到不支持的 ACP 元数据版本，已退回通用摘要记录。', partial: '历史展示有上限：最多 600 个 usage 样本、400 个摘要记录；计数与表层状态可能仅覆盖保留记录。',
       more: '显示更多记录', emptyFilter: '没有匹配的压缩记录。', genericBlock: '原生摘要', transactionOpen: '事务未闭合', transactionError: '事务记录有错误',
       method: '指标口径与安全边界', methodText:'只读回放会话投影，并检测当前会话后端；监控页不会发起模型请求、改变提示词或读取旧代理数据库。无法确认后端时仍保留通用指标。',
@@ -33,14 +33,14 @@ window.__ModuleLoader__.load({
       settingsTitle:'上下文监控',acpWarning:'不建议同时启用其他上下文压缩插件，以免发生冲突。',acpConflict:'检测到其他压缩后端。请先在插件管理器中停用冲突插件。',acpUnmanaged:'有未接入内置 ACP 的预设或旧会话修订；未切换后端。',acpActivationFailed:'后端切换失败，请检查有效的 profile 与预设配置。',acpInvalidAdvanced:'高级 ACP 配置无效，保留上一套有效设置。',acpAdvancedWarning:'不理解这些选项时请保留默认值。',acpApplied:'设置已应用。',acpSuperseded:'此设置已被另一次修改取代。',acpSavedBlocked:'设置已保存，但内置 ACP 未能按请求启用。', settingsDescription:'配置本机 DSH 的 ACP 行为；保存的是 Host 设置草稿，不会执行 JavaScript。', acpLoading:'正在读取 ACP 设置…', acpUnavailable:'Host 尚未提供 context-monitor-acp 设置或当前连接不可写。', acpEnabled:'启用 ACP', acpAutoNudge:'自动提醒', acpAutoTools:'自动工具', acpAutoCommand:'自动命令', acpAutoModel:'自动模型上下文上限', acpLimit:'模型上下文上限（留空表示不提交字段）', acpRetries:'溢出重试次数', acpThresholds:'Nudge 阈值（最小 / 最大 / 紧急）', acpPreset:'预设', acpCustom:'自定义',preserveHelp:'尽量保留上下文，接近上限才提醒。',relaxedHelp:'轻度压缩，比 preserve 稍早提醒。',balancedHelp:'默认平衡，与原插件的开箱阈值一致。',efficientHelp:'更勤修剪，减少 token 占用。',aggressiveHelp:'更早、更频繁地压缩。', acpApply:'应用', acpDiscard:'撤销草稿', acpDirty:'有未应用草稿', acpSaved:'设置已写入；正在等待 Host 生效状态。', acpSaveFailed:'应用失败或版本冲突；草稿已保留，请核对后重试。', acpStatusUnavailable:'运行状态不可用；不代表应用成功。', acpEffective:'有效', acpBlocked:'被阻止', acpPending:'切换中 / 等待 Host', acpPhase:'Host 阶段', acpReason:'原因', acpAdvanced:'高级选项',acpResetAdvanced:'恢复高级默认值', acpCoreOverrides:'coreOverrides JSON', acpPrompts:'prompts JSON', acpInvalidJson:'JSON 格式无效。', acpInvalidNumber:'数值无效。', acpStatus:'状态',acpStatusUsage:'查看压缩块和当前占用，无需参数',acpCompressUsage:'压缩范围：起始 seq、结束 seq、摘要',acpDecompressUsage:'读取压缩块：块 ID [偏移] [条数]', acpCompress:'压缩', acpDecompress:'解压', acpHint:'通过 Host 的 /acp-prune 命令提交；选取菜单项会进入命令模式。', builtInAcp:'内置 ACP', thirdParty:'第三方供应方', acpRebase:'保留草稿并基于最新版本重试', acpRequested:'请求启用', upstream:'上游项目',
        acpShortcuts:'显示 ACP 命令快捷项',
        acpShortcutsHelp:'一起显示 status、compress 和 decompress，仅在斜杠菜单显示 /acp-prune 时出现。',
-       sessionBackend:'压缩后端', sessionBuiltin:'内置 ACP（billion-context-dsh）', sessionStock:'DSH 原生压缩', sessionExternal:'外部压缩后端', sessionSwitching:'切换中', sessionNone:'当前会话未加载', sessionUnknown:'当前会话未确认', acpProfileScope:'此处显示全局设置。当前会话实际使用的后端请查看「上下文」。', checkBackend:'重新检测',
+       sessionBackend:'压缩后端', sessionBuiltin:'内置 ACP（billion-context-dsh）', sessionStock:'DSH 原生压缩', sessionExternal:'外部压缩后端', sessionSwitching:'切换中', sessionNone:'当前会话未加载', sessionUnknown:'当前会话未确认', acpProfileScope:'此处显示全局设置。当前会话实际使用的后端请查看「上下文」。', checkBackend:'重新检测'
     };
     const en = {
-      tab:'Context',title:'Context',subtitle:'Read-only telemetry · never alters compaction, caching or requests',loading:'Reading host projection…',noProjection:'Monitor projection unavailable. Check the host plugin and refresh. Conversation remains available.',current:'Projected context',last:'Latest request input',requests:'Recorded usage samples',totalInput:'Cumulative input (host)',cacheRead:'Cache reads (host)',output:'Output (host)',hit:'Cache-read share in range',window:'Context window',unavailable:'No data',unknownValue:'Unknown',estimate:'Host estimate, not outgoing measurement',actual:'Provider usage · excludes output',pressureNote:'Projection uses DSH contextPressure. Latest input uses provider usage. Numerator and capacity may be sampled at different times, especially after route changes. This view does not capture HTTP requests or verify a fork’s first request.',trend:'Context history',cacheTrend:'Cache-read share history',sampleNote:'Settled requests with explicit assistant/message usage only; failed-attempt-only usage is excluded. Red dashed markers show committed native summary replacements.',inputLegend:'Total input',cacheLegend:'Cache reads',capLegend:'Current capacity (reference)',foldLegend:'Compaction',noSamples:'No settled usage samples yet. Updates during normal conversation with no additional model calls.',range:'Range',recent60:'Latest 60 samples',recent180:'Latest 180 samples',recent600:'Latest 600 samples',ratioNote:'Cache reads / (uncached input + cache reads + cache writes). This is a token share, not request hit rate, monetary savings or KV residency. Unreported cache fields stay empty.',structure:'Compaction structure',records:'Summary records',resident:'Retained',folded:'Replaced',uncommitted:'No checkpoint observed',unknownStatus:'Surface state unknown',noBlocks:'No native summary records. Old bili proxy state is not automatically imported.',search:'Filter topics or block references',all:'All tiers',generic:'Generic / unknown tier',block:'Block / topic',tier:'Tier',span:'Source range',size:'Replaced → summary estimate',parents:'Source blocks',state:'Status',time:'Time',sizeNote:'Source size is logged shadowedTokenCount; summary size is text characters / 4, not provider measured. Nested folds overlap: row sizes must not be summed as cumulative savings. No original or summary bodies are sent; topic metadata may still contain private information.',unknownLedger:'Unsupported ACP metadata version; generic summary records remain available.',partial:'History is bounded to 600 usage samples and 400 summary records. Counts and surface state may cover only retained records.',more:'Show more records',emptyFilter:'No matching compaction records.',genericBlock:'Native summary',transactionOpen:'Transaction not closed',transactionError:'Transaction recorded an error',method:'Measurement and safety',methodText:'Read-only session projections and a live backend check. The monitor does not send model requests, change prompts, or read a legacy proxy database. Generic telemetry remains available when the backend cannot be confirmed.',trendData:'Recent request data',seq:'Log seq',input:'Total input',cache:'Cache read',sampleHit:'Cache-read share',route:'Route',readonly:'Read only',pending:'While streaming, shows the previous settled sample',historical:'Includes inherited history; not a separate bill for the current child session',
+      tab:'Context',title:'Context',subtitle:'Read-only telemetry · never alters compaction, caching or requests',loading:'Reading host projection…',noProjection:'Monitor projection unavailable. Check the host plugin and refresh. Conversation remains available.',current:'Projected context',last:'Latest request input',requests:'Recorded usage samples',totalInput:'Cumulative input (host)',cacheRead:'Cache reads (host)',output:'Output (host)',hit:'Cache-read share in range',window:'Context window',unavailable:'No data',unknownValue:'Unknown',estimate:'Host estimate, not outgoing measurement',actual:'Provider usage · excludes output',pressureNote:'Projection uses DSH contextPressure. Latest input uses provider usage. Numerator and capacity may be sampled at different times, especially after route changes. This view does not capture HTTP requests or verify a fork’s first request.',trend:'Context history',cacheTrend:'Cache-read share history',sampleNote:'Settled requests with explicit assistant/message usage only; failed-attempt-only usage is excluded. Red dashed markers show committed native summary replacements.',inputLegend:'Total input',cacheLegend:'Cache reads',capLegend:'Current capacity (reference)',foldLegend:'Compaction',noSamples:'No settled usage samples yet. Updates during normal conversation with no additional model calls.',range:'Range',recent60:'Latest 60 samples',recent180:'Latest 180 samples',recent600:'Latest 600 samples',ratioNote:'Cache reads / (uncached input + cache reads + cache writes). This is a token share, not request hit rate, monetary savings or KV residency. Unreported cache fields stay empty.',structure:'Compaction structure',records:'Summary records',resident:'Retained',folded:'Replaced',uncommitted:'No checkpoint observed',unknownStatus:'Surface state unknown',noBlocks:'No native summary records. Old bili proxy state is not automatically imported.',search:'Filter topics or block references',all:'All tiers',generic:'Generic / unknown tier',block:'Block / topic',tier:'Tier',span:'Source range',size:'Replaced → summary estimate',parents:'Source blocks',showParents:'Show all sources',hideParents:'Collapse',openLineage:'View distilled sources',lineageTitle:'Sources and tiers',lineageNote:'The blocks this one was distilled from. Retained blocks come first, then block order; replaced blocks remain recoverable from the session log.',closeDialog:'Close',backDialog:'Back',summaryTitle:'Summary body',noSummaryBody:'This block has no summary body to show.',summaryTruncated:'The summary is long; only its beginning is shown. The full text stays in the session log.',footResident:'Live on the surface',footFolded:'Folded into a higher summary',footUncommitted:'No checkpoint observed',footUnknown:'Surface state unknown',state:'Status',time:'Time',noTopic:'No topic',sizeNote:'Source size is logged shadowedTokenCount; summary size is text characters / 4, not provider measured. Nested folds overlap: row sizes must not be summed as cumulative savings. Summary bodies are shown on demand in this page only, capped at 4000 characters per block; the full text stays in the session log. Topics and summaries can both carry private conversation content, so scrub before sharing a screenshot.',unknownLedger:'Unsupported ACP metadata version; generic summary records remain available.',partial:'History is bounded to 600 usage samples and 400 summary records. Counts and surface state may cover only retained records.',more:'Show more records',emptyFilter:'No matching compaction records.',genericBlock:'Native summary',transactionOpen:'Transaction not closed',transactionError:'Transaction recorded an error',method:'Measurement and safety',methodText:'Read-only session projections and a live backend check. The monitor does not send model requests, change prompts, or read a legacy proxy database. Generic telemetry remains available when the backend cannot be confirmed.',trendData:'Recent request data',seq:'Log seq',input:'Total input',cache:'Cache read',sampleHit:'Cache-read share',route:'Route',readonly:'Read only',pending:'While streaming, shows the previous settled sample',historical:'Includes inherited history; not a separate bill for the current child session',
       settingsTitle:'Context monitor',acpWarning:'Do not enable other context compaction plugins alongside this engine.',acpConflict:'Another compaction backend was detected. Disable the conflicting plugin first.',acpUnmanaged:'A preset or an older session revision is not managed by the built-in engine.',acpActivationFailed:'Backend switch failed. Check the effective profile and presets.',acpInvalidAdvanced:'Invalid advanced ACP settings. The last effective configuration was retained.',acpAdvancedWarning:'Keep the defaults unless you understand these options.',acpApplied:'Settings applied.',acpSuperseded:'Another edit superseded these settings.',acpSavedBlocked:'Settings saved, but the ACP engine could not activate as requested.',settingsDescription:'Configure DSH built-in ACP behavior. Advanced values are validated JSON, never executed.',acpLoading:'Loading ACP settings…',acpUnavailable:'Host does not serve context-monitor-acp settings or this connection is not writable.',acpEnabled:'Enable ACP',acpAutoNudge:'Automatic nudges',acpAutoTools:'Automatic tools',acpAutoCommand:'Automatic commands',acpAutoModel:'Automatic model context limit',acpLimit:'Model context limit (blank leaves field unset)',acpRetries:'Overflow retries',acpThresholds:'Nudge thresholds (min / max / emergency)',acpPreset:'Preset',acpCustom:'Custom',preserveHelp:'Keep more context; nudge near the limit.',relaxedHelp:'Nudge slightly earlier than preserve.',balancedHelp:'Default balance, using the original engine thresholds.',efficientHelp:'Prune more often to reduce token pressure.',aggressiveHelp:'Prune earlier and more often.',acpApply:'Apply',acpDiscard:'Discard draft',acpDirty:'Unapplied draft',acpSaved:'Settings written; waiting for Host effective status.',acpSaveFailed:'Apply failed or revision conflicted; draft preserved for review.',acpStatusUnavailable:'Runtime status unavailable; this does not mean Apply succeeded.',acpEffective:'Effective',acpBlocked:'Blocked',acpPending:'Switching / waiting for Host',acpPhase:'Host phase',acpReason:'Reason',acpAdvanced:'Advanced options',acpResetAdvanced:'Restore advanced defaults',acpCoreOverrides:'coreOverrides JSON',acpPrompts:'prompts JSON',acpInvalidJson:'Invalid JSON.',acpInvalidNumber:'Invalid number.',acpStatus:'Status',acpStatusUsage:'Show blocks and context usage; no arguments',acpCompressUsage:'Compress a range: start seq, end seq, summary',acpDecompressUsage:'Read a block: block ID [offset] [limit]',acpCompress:'Compress',acpDecompress:'Decompress',acpHint:'Submits through the Host /acp-prune command; selecting a menu item enters command mode.',builtInAcp:'Built-in ACP',thirdParty:'Third-party provider',acpRebase:'Keep draft and retry on latest revision',acpRequested:'Requested enabled',upstream:'Upstream projects',
        acpShortcuts:'Show ACP command shortcuts',
        acpShortcutsHelp:'Show status, compress and decompress together whenever /acp-prune appears in the slash menu.',
-       sessionBackend:'Compression backend', sessionBuiltin:'Built-in ACP (billion-context-dsh)', sessionStock:'DSH native compaction', sessionExternal:'External compaction backend', sessionSwitching:'Switching', sessionNone:'Not loaded for this session', sessionUnknown:'Not confirmed for this session', acpProfileScope:'These are profile-wide settings. See Context for the current session’s actual backend.', checkBackend:'Check again',
+       sessionBackend:'Compression backend', sessionBuiltin:'Built-in ACP (billion-context-dsh)', sessionStock:'DSH native compaction', sessionExternal:'External compaction backend', sessionSwitching:'Switching', sessionNone:'Not loaded for this session', sessionUnknown:'Not confirmed for this session', acpProfileScope:'These are profile-wide settings. See Context for the current session’s actual backend.', checkBackend:'Check again'
     };
     const css = `
 .dcm{height:100%;min-height:0;overflow:auto;box-sizing:border-box;padding:24px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);font-size:13px;line-height:1.6;container-type:inline-size}
@@ -52,8 +52,55 @@ window.__ModuleLoader__.load({
 .dcm .dcm-inner{inline-size:100%;min-inline-size:0;display:grid;grid-template-columns:minmax(0,1fr)}
 .dcm .dcm-inner>*{min-inline-size:0}
 .dcm .dcm-inner>.dcm-card{inline-size:100%;max-inline-size:100%;justify-self:stretch}
-.dcm .dcm-tablewrap{inline-size:100%;min-inline-size:0;max-inline-size:100%;overflow-x:auto}
-.dcm .dcm-tablewrap>table{inline-size:100%;min-inline-size:38rem}
+/* One block per card: the desktop layout reads across, narrow ones stack, and
+   nothing depends on horizontal scrolling to reach the state badge. */
+.dcm .dcm-blocklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));gap:10px;min-inline-size:0;align-items:stretch}
+@container(min-width:60rem){.dcm .dcm-blocklist{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(min-width:40rem) and (max-width:59.99rem){.dcm .dcm-blocklist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dcm .dcm-block{border:1px solid var(--dsw-alias-border-l4);border-radius:12px;padding:10px 12px;min-inline-size:0;background:var(--dsw-alias-bg-layer-1)}
+.dcm .dcm-block-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-inline-size:0}
+.dcm .dcm-block-ref{font-size:13px}
+.dcm .dcm-block-id{font:11px ui-monospace,monospace;color:var(--dsw-alias-label-tertiary);min-inline-size:0;overflow-wrap:anywhere;flex:1 1 auto}
+.dcm .dcm-block-head .dcm-state{margin-inline-start:auto;flex:none}
+.dcm .dcm-block-topic{margin-top:4px;overflow-wrap:anywhere}
+.dcm .dcm-block-open{cursor:pointer;min-inline-size:0}
+.dcm .dcm-block-facts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+.dcm .dcm-block-facts>span{min-inline-size:0;overflow-wrap:anywhere}
+.dcm .dcm-block-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;min-inline-size:0}
+.dcm .dcm-foot-note{flex:1 1 auto;min-inline-size:0}
+.dcm .dcm-foot-time{margin-inline-start:auto;flex:none;font-variant-numeric:tabular-nums}
+.dcm .dcm-block-actions{display:flex;gap:8px;margin-top:8px}
+.dcm .dcm-lineage{font-size:11px;min-height:24px;padding:2px 9px;border-radius:6px;color:var(--dsw-alias-label-secondary)}
+.dcm .dcm-dialog{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 70%,transparent);backdrop-filter:blur(2px)}
+.dcm .dcm-dialog-card{inline-size:min(100%,28rem);max-block-size:min(80vh,34rem);overflow:auto;border:1px solid var(--dsw-alias-border-l4);border-radius:14px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 18px 48px rgb(0 0 0 / .35);padding:16px;min-inline-size:0}
+.dcm .dcm-summary-card{inline-size:min(100%,40rem)}
+.dcm .dcm-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.dcm .dcm-dialog-head h3{margin:0}
+.dcm .dcm-dialog-actions{display:flex;align-items:center;gap:8px;flex:none}
+.dcm .dcm-dialog-rows{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.dcm .dcm-dialog-row{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l4);border-radius:8px;min-inline-size:0;cursor:pointer}
+.dcm .dcm-dialog-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-inline-size:0}
+.dcm .dcm-dialog-line>strong{font-size:12px}
+/* The state badge always sits at the right edge of its line, with or without
+   the drill-down button on the left. */
+.dcm .dcm-dialog-line>.dcm-state{margin-inline-start:auto;flex:none}
+.dcm .dcm-dialog-spacer{flex:1 1 auto}
+.dcm .dcm-dialog-line-end .dcm-foot-note{flex:1 1 auto;min-inline-size:0}
+/* The button/state line never wraps: a wrapped badge would lose its right edge. */
+.dcm .dcm-dialog-line-end{flex-wrap:nowrap}
+.dcm .dcm-dialog-line-end .dcm-lineage{flex:0 1 auto;min-inline-size:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcm .dcm-summary-body{margin:10px 0 0;padding:10px 12px;border:1px solid var(--dsw-alias-border-l4);border-radius:8px;background:var(--dsw-alias-bg-layer-1);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-block-size:50vh;overflow:auto}
+.dcm .dcm-dialog-row[data-status="folded"]{opacity:.75}
+.dcm .dcm-block-parents{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-inline-size:0}
+.dcm .dcm-block-parents>.dcm-muted{flex:none}
+.dcm-parents{display:flex;flex-wrap:wrap;gap:4px;min-inline-size:0}
+.dcm-parents>code{display:inline-flex;align-items:center;height:22px;border:1px solid var(--dsw-alias-border-l4);border-radius:6px;padding:0 6px;font:11px/1 ui-monospace,monospace;color:var(--dsw-alias-label-secondary);min-inline-size:0;overflow-wrap:anywhere}
+.dcm .dcm-parents>button.dcm-parents-more{display:inline-flex;align-items:center;height:22px;min-height:22px;padding:0 7px;font-size:11px;line-height:1;border-radius:6px}
+.dcm .dcm-block[data-status="folded"]{background:transparent}
+.dcm .dcm-block[data-status="folded"] .dcm-block-topic,.dcm .dcm-block[data-status="folded"] .dcm-block-facts,.dcm .dcm-block[data-status="folded"] .dcm-parents>code{color:var(--dsw-alias-label-tertiary)}
+.dcm-state{display:inline-block;border:1px solid var(--dsw-alias-border-l4);border-radius:10px;padding:1px 8px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary)}
+.dcm-state[data-status="resident"]{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
+.dcm-state[data-status="folded"]{color:var(--dsw-alias-label-tertiary)}
 .dcm .dcm-chart-layout{max-inline-size:100%;min-inline-size:0}
 .dcm .dcm-header,.dcm .dcm-bar,.dcm .dcm-note{min-inline-size:0;overflow-wrap:anywhere}
 .dcm .dcm-header>div,.dcm .dcm-bar>p{min-inline-size:0}
@@ -143,7 +190,7 @@ window.__ModuleLoader__.load({
           function backendPresentation(backend){
             return {
               label:typeof backend==='string'&&Object.hasOwn(backendLabels,backend)?backendLabels[backend]:backendLabels.unknown,
-              detected:backend==='builtin'||backend==='stock'||backend==='external',
+              detected:backend==='builtin'||backend==='stock'||backend==='external'
             };
           }
          function useFormSnapshot(form){
@@ -319,6 +366,9 @@ window.__ModuleLoader__.load({
           const pressure=props.useProjection('contextPressure');
           const totals=props.useProjection('tokenUsage');
           const [range,setRange]=React.useState(600),[query,setQuery]=React.useState(''),[tier,setTier]=React.useState('all'),[limit,setLimit]=React.useState(50);
+           const [dialogBlock,setDialogBlock]=React.useState(null);
+           const [dialogStack,setDialogStack]=React.useState([]);
+           const [summaryBlock,setSummaryBlock]=React.useState(null);
            const [backend,setBackend]=React.useState('unknown');
            const backendRequest=React.useRef(0);
            // The conversation scrollport ([data-conversation-scroll]) is shared across
@@ -359,23 +409,102 @@ window.__ModuleLoader__.load({
           const filtered=blocks.filter(b=>(tier==='all'||(tier==='generic'?!b.tier:String(b.tier)===tier))&&(!normalized||`${b.id} ${b.ref??''} ${b.topic??''}`.toLocaleLowerCase().includes(normalized))).slice().reverse();
           const stats=[['requests',state.sampleCount],['totalInput',sum],['cacheRead',totals?.cacheReadTokens],['output',totals?.outputTokens]];
           const statusKey={resident:'resident',folded:'folded',unknown:'unknownStatus',uncommitted:'uncommitted'};
-          const blockRows = filtered.slice(0,limit).map(b => {
-            const names = b.parents.length ? b.parents.map(id => h('p',{key:id},h('code',null,blocks.find(p=>p.id===id)?.ref||id))) : '—';
-            return h('tr',{key:b.id},
-              h('td',{className:'dcm-topic'},h('strong',null,b.ref||t('genericBlock')),h('p',null,b.topic||'—'),h('code',null,b.id),h('p',{className:'dcm-muted'},time(b.time))),
-              h('td',null,b.tier?`T${b.tier}`:'—'),
-              h('td',null,`${b.start??'?'} … ${b.end??'?'}`,h('p',{className:'dcm-muted'},`${b.messages??'?'} nodes`)),
-              h('td',null,`${fmt(b.originalTokens)} → ≈${fmt(b.summaryTokensEstimate)}`),
-              h('td',null,names),
-              h('td',null,h('span',{className:'dcm-state'},t(statusKey[b.status])),!b.closed?h('p',{className:'dcm-muted'},t('transactionOpen')):null,b.error?h('p',null,t('transactionError')):null)
-            );
+          const byId=new Map(blocks.map(b=>[b.id,b]));
+          const refOrder=b=>{const match=String(b.ref??'').match(/\d+/);return match?Number(match[0]):Number.MAX_SAFE_INTEGER};
+          // A block's `parents` are the blocks folded INTO it, so the descendants are
+          // exactly the replaced history this card absorbed (T3 chains included).
+          const absorbedBy=block=>{
+            const seen=new Set(),out=[];
+            const walk=id=>{for(const parentId of byId.get(id)?.parents??[]){if(seen.has(parentId))continue;seen.add(parentId);const parent=byId.get(parentId);if(parent)out.push(parent);walk(parentId);}};
+            walk(block.id);
+            return out;
+          };
+          // Retained blocks come first, then replaced ones; inside each group the
+          // block number counts DOWN (newest block first).
+          const orderForDialog=(anchor,list)=>[anchor,...list].sort((a,b)=>{
+            const rank=x=>x.status==='resident'?0:1;
+            return rank(a)-rank(b)||refOrder(b)-refOrder(a);
           });
-          const blockTable = filtered.length ? h('div',{className:'dcm-tablewrap'},
-            h('table',null,
-              h('thead',null,h('tr',null,['block','tier','span','size','parents','state'].map(k=>h('th',{key:k,scope:'col'},t(k))))),
-              h('tbody',null,blockRows)
-            )
-          ) : h('p',{className:'dcm-empty'},t('emptyFilter'));
+          // Every block stays listed; retained ones come first, then replaced
+          // ones, each group newest-first by block number.
+          const statusRank=b=>b.status==='resident'?0:1;
+          const visible=filtered.slice().sort((a,b)=>statusRank(a)-statusRank(b)||refOrder(b)-refOrder(a)||b.seq-a.seq);
+          // A card drills into the sources it absorbed. Replaced blocks keep their
+          // own entry too, so a T2 inside a T3 dialog can still be inspected.
+          const hasSources=b=>absorbedBy(b).length>0;
+          // One reader for both surfaces: a card body and a dialog row open the
+          // same summary view, so the two can never drift apart.
+          const openSummary=block=>setSummaryBlock(block.id);
+          // A leaf block has no drill-down, so its footer carries a short status
+          // line instead of an empty left side.
+          const footNote=b=>{const rank={resident:t('footResident'),folded:t('footFolded'),uncommitted:t('footUncommitted'),unknown:t('footUnknown')};return rank[b.status]??t('footUnknown')};
+          const blockRows = visible.slice(0,limit).map(b => {
+            const absorbed=absorbedBy(b);
+            const facts=[
+              b.tier?`T${b.tier}`:null,
+              b.start!==null&&b.end!==null?`${b.start} … ${b.end}`:null,
+              b.messages!==null&&b.messages!==undefined?`${b.messages} nodes`:null,
+              b.originalTokens!==null?`${fmt(b.originalTokens)} → ≈${fmt(b.summaryTokensEstimate)}`:null,
+            ].filter(Boolean);
+            // Source chips live in the dialog, so every card keeps the same height.
+            return h('article',{key:b.id,className:'dcm-block','data-status':b.status,onClick:event=>{if(event.target===event.currentTarget||event.target.closest('.dcm-block-open'))openSummary(b)}},
+              h('div',{className:'dcm-block-head'},
+                h('strong',{className:'dcm-block-ref'},b.ref||t('genericBlock')),
+                h('span',{className:'dcm-state','data-status':b.status},t(statusKey[b.status])),
+                h('code',{className:'dcm-block-id'},b.id)),
+              h('div',{className:'dcm-block-open',onClick:()=>openSummary(b)},
+                h('p',{className:'dcm-block-topic'},b.topic||t('noTopic')),
+                facts.length?h('p',{className:'dcm-block-facts'},facts.map((fact, i) => h('span',{key:i},fact))):null),
+              h('div',{className:'dcm-block-foot'},
+                hasSources(b)
+                  ? h('button',{type:'button',className:'dcm-lineage','aria-haspopup':'dialog',onClick:()=>{setDialogStack([]);setDialogBlock(b.id)}},`${t('openLineage')} · ${absorbed.length}`)
+                  // Without a drill-down the row still needs a left anchor, so the
+                  // timestamp does not float alone and the card keeps its balance.
+                  : h('span',{className:'dcm-muted dcm-foot-note'},footNote(b)),
+                h('span',{className:'dcm-muted dcm-foot-time'},time(b.time))),
+              !b.closed?h('p',{className:'dcm-muted'},t('transactionOpen')):null,
+              b.error?h('p',{className:'dcm-note'},t('transactionError')):null);
+          });
+          const dialogAnchor=dialogBlock?byId.get(dialogBlock):null;
+          const dialogList=dialogAnchor?orderForDialog(dialogAnchor,absorbedBy(dialogAnchor)):[];
+          // Drilling into a row pushes the previous anchor, so "返回" walks the
+          // same chain back instead of dropping the reader out of the dialog.
+          const drillInto=id=>{setDialogStack(stack=>[...stack,dialogBlock]);setDialogBlock(id);};
+          const drillBack=()=>{setDialogStack(stack=>{const next=stack.slice(0,-1);setDialogBlock(next.at(-1)??null);return next;});};
+          const closeDialog=()=>{setDialogStack([]);setDialogBlock(null);};
+          const canGoBack=dialogStack.length>0;
+          const lineageDialog=dialogAnchor?h('div',{className:'dcm-dialog',role:'presentation',onClick:event=>{if(event.target===event.currentTarget)closeDialog()},onKeyDown:event=>{if(event.key==='Escape')closeDialog()}},
+            h('div',{className:'dcm-dialog-card',role:'dialog','aria-modal':'true','aria-label':t('lineageTitle'),tabIndex:-1,ref:node=>node?.focus()},
+              h('div',{className:'dcm-dialog-head'},
+                h('h3',null,t('lineageTitle')),
+                h('div',{className:'dcm-dialog-actions'},
+                  canGoBack?h('button',{type:'button',onClick:drillBack},t('backDialog')):null,
+                  h('button',{type:'button',onClick:closeDialog},t('closeDialog')))),
+              h('p',{className:'dcm-muted'},t('lineageNote')),
+              h('div',{className:'dcm-dialog-rows'},dialogList.map(block=>h('div',{key:block.id,className:'dcm-dialog-row','data-status':block.status,onClick:event=>{if(event.target===event.currentTarget)openSummary(block)}},
+                h('div',{className:'dcm-dialog-line'},
+                  h('strong',{className:'dcm-block-ref'},block.ref||t('genericBlock')),
+                  h('span',{className:'dcm-muted'},block.tier?`T${block.tier}`:'—'),
+                  h('span',{className:'dcm-muted'},`${fmt(block.originalTokens)} → ≈${fmt(block.summaryTokensEstimate)}`),
+                  h('span',{className:'dcm-muted'},time(block.time))),
+                h('div',{className:'dcm-dialog-line dcm-dialog-line-end'},
+                  // A distilled block inside the chain keeps its own drill-down, so a
+                  // T2 listed under a T3 can be opened without going back to the list.
+                  hasSources(block)&&block.id!==dialogAnchor.id?h('button',{type:'button',className:'dcm-lineage','aria-haspopup':'dialog',onClick:()=>drillInto(block.id)},`${t('openLineage')} · ${absorbedBy(block).length}`):h('span',{className:'dcm-muted dcm-foot-note'},footNote(block)),
+                  h('span',{className:'dcm-state','data-status':block.status},t(statusKey[block.status])))))))):null;
+          const summaryAnchor=summaryBlock?byId.get(summaryBlock):null;
+          const summaryDialog=summaryAnchor?h('div',{className:'dcm-dialog',role:'presentation',onClick:event=>{if(event.target===event.currentTarget)setSummaryBlock(null)},onKeyDown:event=>{if(event.key==='Escape')setSummaryBlock(null)}},
+            h('div',{className:'dcm-dialog-card dcm-summary-card',role:'dialog','aria-modal':'true','aria-label':t('summaryTitle'),tabIndex:-1,ref:node=>node?.focus()},
+              h('div',{className:'dcm-dialog-head'},
+                h('h3',null,summaryAnchor.ref||t('genericBlock')),
+                h('div',{className:'dcm-dialog-actions'},
+                  h('button',{type:'button',onClick:()=>setSummaryBlock(null)},t('closeDialog')))),
+              h('p',{className:'dcm-muted'},`${summaryAnchor.tier?`T${summaryAnchor.tier}`:'—'} · ${fmt(summaryAnchor.originalTokens)} → ≈${fmt(summaryAnchor.summaryTokensEstimate)} · ${time(summaryAnchor.time)}`),
+              h('p',{className:'dcm-block-topic'},summaryAnchor.topic||t('noTopic')),
+              summaryAnchor.summaryText?h('pre',{className:'dcm-summary-body'},summaryAnchor.summaryText):h('p',{className:'dcm-empty'},t('noSummaryBody')),
+              summaryAnchor.summaryText&&summaryAnchor.summaryText.length>=4000?h('p',{className:'dcm-muted'},t('summaryTruncated')):null)):null;
+          const blockTable = visible.length ? h('div',{className:'dcm-blocklist'},blockRows)
+            : h('p',{className:'dcm-empty'},t('emptyFilter'));
           const blockFilters = h('div',{className:'dcm-filter'},
             h('input',{type:'search',value:query,'aria-label':t('search'),placeholder:t('search'),onChange:e=>{setQuery(e.target.value);setLimit(50)}}),
             h('select',{value:tier,'aria-label':t('tier'),onChange:e=>{setTier(e.target.value);setLimit(50)}},
@@ -383,7 +512,7 @@ window.__ModuleLoader__.load({
             )
           );
           const blockBody = blocks.length ? h(React.Fragment,null,blockFilters,blockTable,
-            filtered.length>limit?h('button',{className:'dcm-spaced',type:'button',onClick:()=>setLimit(n=>n+50)},t('more')):null
+            visible.length>limit?h('button',{className:'dcm-spaced',type:'button',onClick:()=>setLimit(n=>n+50)},t('more')):null
           ) : h('p',{className:'dcm-empty'},t('noBlocks'));
           return h('div',{className:'dcm',ref:rootRef},h('style',null,css),h('div',{className:'dcm-inner'},
              h('header',{className:'dcm-header'},
@@ -402,12 +531,14 @@ window.__ModuleLoader__.load({
               blockBody,
               h('p',{className:'dcm-muted dcm-spaced'},t('sizeNote'))),
             state.droppedSamples||state.droppedBlocks?h('p',{className:'dcm-note'},t('partial')):null,
-            h('details',{className:'dcm-card'},h('summary',null,t('method')),h('p',null,t('methodText')))
+            h('details',{className:'dcm-card'},h('summary',null,t('method')),h('p',null,t('methodText'))),
+            lineageDialog,
+            summaryDialog
           ));
         }
         function View(props){return h(Boundary,{key:props.sessionId,fallback:t('noProjection')},h(Monitor,props))}
         ctx.slots.inject('conversation.view',()=>ctx.slots.register({name:'conversation.view',id:'local-context-monitor',order:35,label:()=>t('tab'),locale:NS},View));
-      },
+      }
     };
-  },
+  }
 });

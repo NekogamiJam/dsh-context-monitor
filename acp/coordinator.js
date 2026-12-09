@@ -24,6 +24,7 @@ export class AcpCoordinator {
   #required;
   #validate;
   #drain;
+  #drainAbort=new AbortController();
 
   constructor({block=()=>null, notify=()=>{}, report=()=>{}, validate=()=>{}, drain=()=>{}, required=MANAGED_PRESETS}={}) {
     this.#block=block; this.#notify=notify; this.#log=report; this.#validate=validate; this.#drain=drain; this.#required=required;
@@ -80,6 +81,12 @@ export class AcpCoordinator {
     };
   }
   request(next) { this.#requested=parseAcpConfig(next);return this.recheck(); }
+  /**
+   * Abort a drain that is still waiting for Agent turns. Unloading must never
+   * wait for the turn that triggered the unload: whenIdle() settles only after
+   * that turn ends, which the unload itself is blocking.
+   */
+  interruptDrain() { this.#drainAbort.abort(); }
   recheck() {
     if(this.#closed)return this.#tail;
     const next=this.#tail.then(()=>this.#apply());
@@ -105,7 +112,8 @@ export class AcpCoordinator {
     if(this.#admitting && this.#snapshot.reason===reason && isDeepStrictEqual(candidate,this.#applied) && existing.every(p=>p.generation===this.#generation)) return;
     this.#admitting=false;
     this.#publish('switching');
-    await this.#drain();
+    await this.#drained();
+    if(this.#closed)return;
     while(this.#ops.size)await Promise.allSettled([...this.#ops]);
     if(this.#closed)return;
     ({existing,reason,candidate}=this.#plan(requested));
@@ -130,6 +138,20 @@ export class AcpCoordinator {
       }
     }
   }
+  /**
+   * Wait for running Agent turns, but stop waiting the moment the coordinator
+   * closes: a drain in flight is only a politeness delay before the backend
+   * swap, and blocking it on a turn that the unload itself is stalling deadlocks
+   * the Host's plugin removal.
+   */
+  async #drained() {
+    if(this.#drainAbort.signal.aborted)return;
+    const signal=this.#drainAbort.signal;
+    let onAbort;
+    const aborted=new Promise(resolve=>{onAbort=resolve;signal.addEventListener('abort',onAbort,{once:true});});
+    try { await Promise.race([Promise.resolve().then(()=>this.#drain()),aborted]); }
+    finally { signal.removeEventListener('abort',onAbort); }
+  }
   async #replace(participants,config) {
     const generation=++this.#generation;
     // Dispose every old backend before mounting any new one. There is never
@@ -146,6 +168,8 @@ export class AcpCoordinator {
   }
   async dispose() {
     this.#closed=true;this.#admitting=false;
+    // Unload must not wait for a turn that only ends after this unload returns.
+    this.interruptDrain();
     await Promise.allSettled([...this.#ops,this.#tail]);
     await Promise.allSettled([...this.#scopes.values()].flatMap(rows=>[...rows]).map(p=>p.unmount()));
     this.#scopes.clear();

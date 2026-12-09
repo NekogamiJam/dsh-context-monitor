@@ -1,5 +1,14 @@
 # DSH compatibility / DSH 版本兼容性
 
+## v0.3.0：rc.5 运行验证，围栏不变
+
+v0.3.0 是界面与生命周期修复版本，**没有放宽 DSH 版本围栏**：唯一运行时保证基线仍是 **DSH 0.2.2-rc.5** 的 Desktop/Web 四个内置预设，版本范围和 peer 依赖与 v0.2.3 完全相同。
+
+- 宿主契约没有新增依赖。本版用到的仍是已有的 `sessionProjections.register`、`conversation.view`、`SettingsForms`、`conversation.input` 与原生斜杠来源。
+- 投影 `stateVersion` 由 1 升到 2（新增 `summaryText`）。这是插件自身的缓存键，不是宿主 ABI；旧检查点会被宿主丢弃并按会话日志重放一次，不需要迁移或人工干预。
+- 卸载卡死修复只改变协调器的关闭路径，不改变任何 DSH 接口语义。
+- alpha 结论沿用 v0.2.3 的静态审查记录，**未在任何 DSH 0.2.3-* Host 实测**，不承诺 alpha 兼容。
+
 ## v0.2.3：rc.5 运行验证与 alpha.4 静态适配
 
 官方 npm 的 `latest` 为 **0.2.2-rc.5**，`alpha` 为 **0.2.3-alpha.4**。rc.5 通过隔离 Web 宿主回归。alpha.4 的结论来自公开发布包的源码和清单，运行兼容性待验证。版本范围和依赖围栏沿用 v0.2.2。alpha.4 的宿主要求 Node `^24.22.3 || >=26.13.1`。参见 [npm 发布清单](https://www.npmjs.com/package/@deepseek-ai/dsh/v/0.2.3-alpha.4)。

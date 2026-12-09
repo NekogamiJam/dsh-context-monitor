@@ -23,3 +23,7 @@ Save the binding using npm's authentication flow. After that, releases use GitHu
 If npm succeeds but GitHub Release fails, rerun the failed jobs on the same tag. The workflow accepts an existing npm version only if its registry integrity matches the CI archive. It does not replace a conflicting package or Release asset. If an integrity check fails, inspect before taking action; never move a published tag to retry it. If the CI artifact has expired, a full rebuild must match the already published npm integrity before the workflow can continue.
 
 The market reads npm metadata on its own refresh cycle; there is no per-release catalog edit. The stable fallback URL follows the GitHub latest Release, so it does not supply fixed-tag `releaseManifest` metadata.
+
+## Note for v0.3.0
+
+`0.2.3` was published on 2026-12-06 and npm `latest` already resolves to it, so this release had to take a new version rather than reuse it: the workflow accepts an existing npm version only when the archive bytes match, and it never moves `latest` backwards. The version is `0.3.0` because the release changes the compaction view, the projection payload (`stateVersion` 1 → 2, new `summaryText`) and the unload path.

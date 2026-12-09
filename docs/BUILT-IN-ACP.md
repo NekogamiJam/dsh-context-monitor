@@ -1,10 +1,10 @@
-# 内置 Active Context Pruning（v0.2.3）
+# 内置 Active Context Pruning（v0.3.0）
 
 上下文监控页的投影仍然只读。可选内置 ACP 是另一部分：它在启用时提供 `compress`、`decompress`、`search_context`、`acp_status`，使用 DSH 的原生表层替换与持久检查点。它不经 bili HTTP 代理，也不安装或调用独立 `billion-context-dsh` 包。
 
 ## 兼容范围与升级
 
-v0.2.3 的**运行验证基线是 DSH 0.2.2-rc.5**、Node ≥24.9，覆盖该版 Desktop/Web 的 `standard`、`ptc`、`minimal` 和 `cordis` 预设。最新测试版 `0.2.3-alpha.4` 已做源码和包清单审查，运行兼容性待验证。版本范围和测试限制见[兼容性说明](COMPATIBILITY.md)。
+v0.3.0 的**运行验证基线是 DSH 0.2.2-rc.5**、Node ≥24.9，覆盖该版 Desktop/Web 的 `standard`、`ptc`、`minimal` 和 `cordis` 预设。版本围栏与 v0.2.3 相同，没有放宽。最新测试版 `0.2.3-alpha.4` 只做过源码和包清单审查，运行兼容性待验证。版本范围和测试限制见[兼容性说明](COMPATIBILITY.md)。
 
 **不要与独立 `billion-context-dsh`、旧 bili 或其他压缩插件并装启用。** 如果已经安装独立后端，先按宿主界面停用或移除，再单独验证本候选。检测到在用的其他后端、无法接管的预设或旧预设修订时，显示原因而不是强行覆盖用户配置。监控独立工作；关闭内置引擎后，受管理预设恢复 DSH 原生压缩和 `/compact`。
 
@@ -31,6 +31,8 @@ v0.2.3 的**运行验证基线是 DSH 0.2.2-rc.5**、Node ≥24.9，覆盖该版
 内置 ACP 生效时，受管理预设不注册 `/compact`，斜杠菜单不显示它。此时手输 `/compact` 可按普通文本发送。关闭内置 ACP 后，恢复原生 `/compact`。
 
 在「上下文监控」设置中勾选 **显示 ACP 命令快捷项**，再按 **应用**。这个开关默认关闭。开启后，只有当前菜单结果包含 `/acp-prune` 时，才在其后显示 `status`、`compress` 和 `decompress`。选取快捷项只替换当前斜杠输入范围，保留其余草稿和附件，提交仍由你确认。压缩需明确范围与摘要，解压需块引用。手输语法仍为 `/acp-prune [status|compress|decompress|config]`。
+
+停用、移除或覆盖安装本插件不再等待进行中的回合：协调器会立即中断空闲等待，让宿主的插件卸载流程继续，进行中的压缩操作仍按既有事务收尾。这一点与「切换生效后端」不同，后者仍会等待当前写入结束。
 
 ## 归属
 

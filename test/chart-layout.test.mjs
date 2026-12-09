@@ -32,10 +32,12 @@ test('capacity and dates use wrapping HTML outside the SVG plot', () => {
   assert.match(css, /\.dcm-chart-times time\{[^}]*overflow-wrap:anywhere/);
 });
 
-test('monitor cards share one bounded grid column and tables scroll within it', () => {
+test('monitor cards share one bounded grid column and wide tables stay inside it', () => {
   assert.match(css, /\.dcm \.dcm-inner\{inline-size:100%;min-inline-size:0;display:grid;grid-template-columns:minmax\(0,1fr\)\}/);
   assert.match(css, /\.dcm-inner>\*\{min-inline-size:0\}/);
   assert.match(css, /\.dcm-inner>\.dcm-card\{inline-size:100%;max-inline-size:100%;justify-self:stretch\}/);
-  assert.match(css, /\.dcm-tablewrap\{inline-size:100%;min-inline-size:0;max-inline-size:100%;overflow-x:auto\}/);
-  assert.match(css, /\.dcm-tablewrap>table\{inline-size:100%;min-inline-size:38rem\}/);
+  // The compass still has one horizontally scrollable table (the usage samples);
+  // the compaction block list is cards, so it never needs a scroller.
+  assert.match(css, /\.dcm-tablewrap\{max-width:100%;overflow:auto\}/);
+  assert.match(css, /\.dcm \.dcm-blocklist\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,18rem\),1fr\)\)/);
 });
