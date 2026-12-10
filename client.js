@@ -73,7 +73,12 @@ window.__ModuleLoader__.load({
 .dcm .dcm-lineage{font-size:11px;min-height:24px;padding:2px 9px;border-radius:6px;color:var(--dsw-alias-label-secondary)}
 .dcm .dcm-dialog{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 70%,transparent);backdrop-filter:blur(2px)}
 .dcm .dcm-dialog-card{inline-size:min(100%,28rem);max-block-size:min(80vh,34rem);overflow:auto;border:1px solid var(--dsw-alias-border-l4);border-radius:14px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 18px 48px rgb(0 0 0 / .35);padding:16px;min-inline-size:0}
-.dcm .dcm-summary-card{inline-size:min(100%,40rem)}
+/* The summary dialog is ONE scroll surface: the card itself never scrolls, and
+   only the body does. Nested scrollers made the inner one stop at its own
+   max-block-size, so the last lines were unreachable by ordinary scrolling. */
+.dcm .dcm-dialog-card.dcm-summary-card{inline-size:min(100%,40rem);display:flex;flex-direction:column;overflow:hidden}
+.dcm .dcm-summary-card>*{flex:none}
+.dcm .dcm-summary-card>.dcm-summary-body{flex:1 1 auto;min-block-size:0;max-block-size:none}
 .dcm .dcm-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .dcm .dcm-dialog-head h3{margin:0}
 .dcm .dcm-dialog-actions{display:flex;align-items:center;gap:8px;flex:none}
@@ -89,7 +94,7 @@ window.__ModuleLoader__.load({
 /* The button/state line never wraps: a wrapped badge would lose its right edge. */
 .dcm .dcm-dialog-line-end{flex-wrap:nowrap}
 .dcm .dcm-dialog-line-end .dcm-lineage{flex:0 1 auto;min-inline-size:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dcm .dcm-summary-body{margin:10px 0 0;padding:10px 12px;border:1px solid var(--dsw-alias-border-l4);border-radius:8px;background:var(--dsw-alias-bg-layer-1);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-block-size:50vh;overflow:auto}
+.dcm .dcm-summary-body{margin:10px 0 0;padding:10px 12px;border:1px solid var(--dsw-alias-border-l4);border-radius:8px;background:var(--dsw-alias-bg-layer-1);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}
 .dcm .dcm-dialog-row[data-status="folded"]{opacity:.75}
 .dcm .dcm-block-parents{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-inline-size:0}
 .dcm .dcm-block-parents>.dcm-muted{flex:none}

@@ -1,5 +1,9 @@
 # Verification and privacy notes
 
+## v0.3.2: single scroll surface in the summary dialog
+
+The v0.3.1 summary dialog nested two vertical scrollers: the card scrolled as a whole while the summary body carried max-block-size:50vh plus its own overflow:auto. Readers scrolled the inner one, reached its cap, and could not reach the tail of the summary. Now the card is a fixed flex column with overflow:hidden, and only the body scrolls with no height cap. Covered by 	est/summary-scroll.test.mjs; 123/123 tests pass. Candidate only, not installed locally.
+
 ## v0.3.1: lineage back fix, widened host range
 
 - `client.js` drill-back now restores the ancestor anchor it pops. The v0.3.0 form read the post-pop stack top, which is `null` at depth 1 and closed the dialog. Regression suite `test/lineage-back.test.mjs` exercises single-level, multi-level, empty-stack and drill-in paths.

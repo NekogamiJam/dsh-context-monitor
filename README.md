@@ -1,10 +1,10 @@
 # 上下文监控 / DSH context monitor
 
-**`dsh-context-monitor` v0.3.1** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
+**`dsh-context-monitor` v0.3.2** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
 
 ## DSH 版本兼容性
 
-v0.3.1 的唯一实机运行时保证基线仍是 **DSH 0.2.2-rc.5** 的 Desktop/Web 四个内置预设。版本围栏已放宽到覆盖 `0.2.2-*` 与 `0.2.3-*` 两条已发布预发布线（含 alpha 与 rc），这只是**允许安装尝试**的范围：除 rc.5 外，各版本只做过发布包源码与依赖清单的静态核对，**未逐版本启动宿主实测，不代表已可用**。详见[兼容性与静态审查记录](docs/COMPATIBILITY.md)。
+v0.3.2 的唯一实机运行时保证基线仍是 **DSH 0.2.2-rc.5** 的 Desktop/Web 四个内置预设。版本围栏已放宽到覆盖 `0.2.2-*` 与 `0.2.3-*` 两条已发布预发布线（含 alpha 与 rc），这只是**允许安装尝试**的范围：除 rc.5 外，各版本只做过发布包源码与依赖清单的静态核对，**未逐版本启动宿主实测，不代表已可用**。详见[兼容性与静态审查记录](docs/COMPATIBILITY.md)。
 
 ## 用法与功能
 
@@ -83,6 +83,9 @@ npm run check
 实现和测试范围见 [验证记录](docs/VERIFICATION.md)。隔离假 provider 抓取验证了普通 fork 与重启后的首个请求使用压缩表层；这不等于真实 provider 的费用验证。监控面板中的块数不能证明出站行为，本插件也不是旧代理迁移器。
 
 ## 更新日志
+
+### v0.3.2
+- 摘要正文窗口只保留一个滚动条。此前卡片整体可滚动、正文又自带高度上限与滚动，读者滚动内层到顶后无法继续，摘要末尾读不到。现在卡片固定，只有正文滚动。
 
 ### v0.3.1
 
