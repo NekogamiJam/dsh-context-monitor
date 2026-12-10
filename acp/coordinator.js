@@ -4,6 +4,23 @@ import { parseAcpConfig } from './config.js';
 
 export const MANAGED_PRESETS = Object.freeze(['standard','ptc','minimal','cordis']);
 const AUTO = new Set(['nudge','overflow','pressure','prompt']);
+/**
+ * Upper bound on the politeness drain before a backend swap. Long enough for a
+ * normal turn boundary, short enough that a swap requested from inside a turn
+ * cannot stall the Host indefinitely. Override for tests.
+ */
+/**
+ * Upper bound on the politeness drain before a backend swap. The drain exists
+ * to let a turn touch a clean boundary first; it is NOT a correctness
+ * requirement, because the generation token already invalidates the outgoing
+ * backend. It must stay well under a turn: the Host requests swaps from inside
+ * turns (boot, settings Apply, plugin removal), and an unbounded wait there
+ * deadlocked the Host — whenIdle() can never settle while the swap it waits for
+ * is the thing blocking the turn.
+ */
+const DRAIN_TIMEOUT_MS = Number(globalThis.process?.env?.DCM_ACP_DRAIN_TIMEOUT_MS ?? 2_000);
+/** Upper bound on waiting for in-flight operations before a backend swap. */
+const OPS_TIMEOUT_MS = Number(globalThis.process?.env?.DCM_ACP_OPS_TIMEOUT_MS ?? 10_000);
 const IDLE = Object.freeze({requestedEnabled:true,effectiveEnabled:false,phase:'switching',reason:null,revision:0});
 
 /** One coordinator per Host profile. Mounted engines never receive a mutable config object. */
@@ -25,6 +42,7 @@ export class AcpCoordinator {
   #validate;
   #drain;
   #drainAbort=new AbortController();
+  #detach=0;
 
   constructor({block=()=>null, notify=()=>{}, report=()=>{}, validate=()=>{}, drain=()=>{}, required=MANAGED_PRESETS}={}) {
     this.#block=block; this.#notify=notify; this.#log=report; this.#validate=validate; this.#drain=drain; this.#required=required;
@@ -76,7 +94,16 @@ export class AcpCoordinator {
       if (!rows.delete(participant)) return;
       if (!rows.size) this.#scopes.delete(id);
       participant.closing=true;
-      await this.recheck();
+      // Detaching must never wait for the turn that triggered it: that turn only
+      // finishes after this hook returns. Bracket the recheck so #drained() skips
+      // the politeness wait for the whole swap, then clear it so a later mount
+      // keeps the normal drain.
+      this.#detach++;
+      try {
+        await this.recheck();
+      } finally {
+        this.#detach--;
+      }
       await participant.unmount();
     };
   }
@@ -87,6 +114,14 @@ export class AcpCoordinator {
    * that turn ends, which the unload itself is blocking.
    */
   interruptDrain() { this.#drainAbort.abort(); }
+  /**
+   * True while a participant is being detached by the Host. Detaching happens
+   * inside whatever turn triggered the unload, so waiting for Agent turns here
+   * deadlocks exactly like an unguarded dispose() does — and unlike dispose(),
+   * the detach hook can run while the coordinator is still open, so the abort
+   * signal alone never fires. The flag is the detach-scoped equivalent.
+   */
+  #detaching() { return this.#detach>0; }
   recheck() {
     if(this.#closed)return this.#tail;
     const next=this.#tail.then(()=>this.#apply());
@@ -114,7 +149,7 @@ export class AcpCoordinator {
     this.#publish('switching');
     await this.#drained();
     if(this.#closed)return;
-    while(this.#ops.size)await Promise.allSettled([...this.#ops]);
+    await this.#opsDrained();
     if(this.#closed)return;
     ({existing,reason,candidate}=this.#plan(requested));
     const previous=this.#applied;
@@ -139,18 +174,56 @@ export class AcpCoordinator {
     }
   }
   /**
-   * Wait for running Agent turns, but stop waiting the moment the coordinator
-   * closes: a drain in flight is only a politeness delay before the backend
-   * swap, and blocking it on a turn that the unload itself is stalling deadlocks
-   * the Host's plugin removal.
+   * Wait for running Agent turns, but never indefinitely: the wait is a
+   * politeness delay before the backend swap, not a correctness requirement.
+   * When it does not settle in time we proceed anyway — the generation token
+   * invalidates the old backend, and `#replace` unmounts it before mounting the
+   * next one, so no two backends ever write the same realm.
+   *
+   * The unbounded form deadlocked the Host: a swap requested from inside a turn
+   * (plugin removal, settings change, first mount during boot) waited for that
+   * same turn via whenIdle(), and the turn could not finish until the swap did.
    */
   async #drained() {
-    if(this.#drainAbort.signal.aborted)return;
+    if(this.#closed||this.#detaching()||this.#drainAbort.signal.aborted)return;
     const signal=this.#drainAbort.signal;
     let onAbort;
     const aborted=new Promise(resolve=>{onAbort=resolve;signal.addEventListener('abort',onAbort,{once:true});});
-    try { await Promise.race([Promise.resolve().then(()=>this.#drain()),aborted]); }
-    finally { signal.removeEventListener('abort',onAbort); }
+    let timer;
+    const timedOut=new Promise(resolve=>{timer=setTimeout(resolve,DRAIN_TIMEOUT_MS);});
+    try {
+      const outcome=await Promise.race([
+        Promise.resolve().then(()=>this.#drain()).then(()=>'drained',()=>'drained'),
+        aborted.then(()=>'aborted'),
+        timedOut.then(()=>'timeout'),
+      ]);
+      if(outcome==='timeout') this.#log(new Error(`ACP drain did not settle within ${DRAIN_TIMEOUT_MS}ms; continuing with the backend swap`));
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort',onAbort);
+    }
+  }
+  /**
+   * Settle in-flight operations before swapping. The old loop re-checked
+   * `#ops.size` forever, so one operation that never settled (a tool call
+   * awaiting a turn that is itself awaiting this swap) blocked the coordinator
+   * permanently. Bound it: a swap that runs with a stale operation still open is
+   * safe because the generation token already invalidated it.
+   */
+  async #opsDrained() {
+    const deadline=Date.now()+OPS_TIMEOUT_MS;
+    while(this.#ops.size){
+      const remaining=deadline-Date.now();
+      if(remaining<=0){
+        this.#log(new Error(`${this.#ops.size} ACP operation(s) still open after ${OPS_TIMEOUT_MS}ms; continuing with the backend swap`));
+        return;
+      }
+      const outcome=await Promise.race([
+        Promise.allSettled([...this.#ops]).then(()=>'settled'),
+        new Promise(resolve=>{setTimeout(resolve,OPS_TIMEOUT_MS);}),
+      ]);
+      if(outcome==='settled')return;
+    }
   }
   async #replace(participants,config) {
     const generation=++this.#generation;
@@ -170,8 +243,19 @@ export class AcpCoordinator {
     this.#closed=true;this.#admitting=false;
     // Unload must not wait for a turn that only ends after this unload returns.
     this.interruptDrain();
-    await Promise.allSettled([...this.#ops,this.#tail]);
+    // Same bound as #opsDrained: an operation awaiting the very unload that is
+    // waiting for it must not hold the Host open. The abort above already
+    // invalidated every outstanding token.
+    await this.#settleBounded([...this.#ops,this.#tail]);
     await Promise.allSettled([...this.#scopes.values()].flatMap(rows=>[...rows]).map(p=>p.unmount()));
     this.#scopes.clear();
+  }
+  async #settleBounded(pending) {
+    if(!pending.length)return;
+    const outcome=await Promise.race([
+      Promise.allSettled(pending).then(()=>'settled'),
+      new Promise(resolve=>{setTimeout(resolve,OPS_TIMEOUT_MS);}),
+    ]);
+    if(outcome!=='settled') this.#log(new Error(`ACP unload left ${pending.length} operation(s) open after ${OPS_TIMEOUT_MS}ms; continuing`));
   }
 }

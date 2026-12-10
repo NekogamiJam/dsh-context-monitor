@@ -1,5 +1,32 @@
 # Verification and privacy notes
 
+## v0.3.3: bounded waits in the ACP coordinator (the real unload hang)
+
+The plugin could freeze the Host on unload and on settings Apply. Measured in a
+real Cordis Context (`scripts/acp-unload-smoke.mjs`, Electron-as-Node): while ANY
+non-idle Agent exists, `whenIdle()` does not settle, and three coordinator waits
+were unbounded.
+
+- `#drained()` awaited the Agent turn with no bound. Mount could therefore never
+  reach `on`, so `c.idle()` never resolved and the Host looked frozen.
+- `#apply()` spun `while (this.#ops.size)` forever; one in-flight operation
+  awaiting the swap locked it permanently.
+- `dispose()` awaited the same operations with no bound, so removing the plugin
+  hung.
+
+All three are now bounded (2 s drain, 2 s for in-flight operations). The waits
+are politeness only: the generation token already invalidates the outgoing
+backend, and `#replace()` unmounts before mounting, so a swap can proceed
+without them. Measured: mount with a stuck turn settles in about 2 s instead of
+never, and unload settles immediately.
+
+Regression: new coordinator tests assert that a hung drain and a stuck operation
+cannot stall a swap; both were confirmed to fail against the unbounded code.
+126/126 tests pass.
+
+Note on the earlier attempt: v0.3.2 claimed to fix this by skipping the drain
+during detach. That path was real but insufficient — it never covered the
+mount-time and in-flight-operation waits, so the hang persisted.
 ## v0.3.2: single scroll surface in the summary dialog
 
 The v0.3.1 summary dialog nested two vertical scrollers: the card scrolled as a whole while the summary body carried max-block-size:50vh plus its own overflow:auto. Readers scrolled the inner one, reached its cap, and could not reach the tail of the summary. Now the card is a fixed flex column with overflow:hidden, and only the body scrolls with no height cap. Covered by 	est/summary-scroll.test.mjs; 123/123 tests pass. Candidate only, not installed locally.
