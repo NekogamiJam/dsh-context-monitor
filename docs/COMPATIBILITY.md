@@ -1,5 +1,28 @@
 # DSH compatibility / DSH 版本兼容性
 
+## v0.3.4：围栏加入 0.3.0-* 线，`chat` 预设纳入覆盖
+
+官方 npm 的 dist-tags：`latest` 仍是 `0.2.2-rc.5`，`next` 为 `0.3.0-rc.1`，`alpha` 为 `0.3.0-alpha.1`。本版把围栏扩展为三段（semver 的预发布匹配规则要求逐线分段）：
+
+```text
+>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.2.4-0 || >=0.3.0-0 <0.3.1-0
+```
+
+| 线路 | 版本 | schemastery | 宿主 Node | 状态 |
+|---|---|---|---|---|
+| 0.3.0 | alpha.1 | `~3.20.0-alpha.4` | `^24.22.3 \|\| >=26.13.1` | 静态审查，未实测 |
+| 0.3.0 | **rc.1** | `~3.20.0`（解析为 3.20.0） | `^24.22.3 \|\| >=26.13.1` | **隔离宿主冒烟通过**；未在任何 DSH 0.3.0-* Desktop 实测，桌面实机验收仍只在 0.2.2-rc.5 |
+
+**静态对比（0.2.3-alpha.4 → 0.3.0-rc.1，逐包源码 diff）**：`dsh-compaction`、`dsh-compaction-basic`、`dsh-commands`、`dsh-command-compact`、`dsh-token-meter`、`dsh-api-remotes`、`dsh-base`、`dsh-client-ui-input-trigger`、`dsh-client-ui-commands`、`dsh-client-ui-slots` 的 src 零差异。`dsh-session` 只新增 `rewind` 起源分类（monitor 不读该字段）。`dsh-session-projection` 内部驱动重构（检查点缓存行换为状态 meta），但 `ProjectionDefinition` 注册契约逐字段一致，`register` 用法不变。`dsh-agent-preset-registry` 新增 `chat` 预设文案、`agentPresetSelectable` 投影键和 `agent-preset/selected` 事件（monitor 的 fold 对未知事件保持原状态，vendored 引擎按保守 barrier 处理）。`dsh-web-app` 的四个预设内 compaction 组不变，根补丁只有新增行。
+
+**新增 `chat` 预设的适配**：0.3.0 线的 Web 补丁插入第五个内置预设。本插件现在自带同 id `preset-chat` 覆盖行（内容镜像 rc.1 原生预设，compaction 组换为本插件参与者；整行带 `disabled` 门控，只在 `0.3.0-*` 宿主生效，rc.5 组合仍恰好四个预设）。协调器同时把「挂载完整性」的判定对象从静态白名单改为宿主实际报告的预设集合（cohort）：某个预设本版不存在就不再阻塞启用；存在但未托管仍按既有安全设计阻塞并显示原因。
+
+**四处 alpha 适配门控扩展**：`tool-cordis`（standard）、PTC `customSkillDirs`、PTC 插件管理工具、cordis `tool-skill` 的 `excludedSkills` 原先只按 `0.2.3-` 前缀条件化；rc.1 的预设文件与 alpha.4 形状一致，这些行在 rc.1 上应为启用分支。门控谓词统一扩展为 `0.2.3-*` 或 `0.3.0-*`。预设 `order` 在 rc.1 因 chat 插入整体后移一位，覆盖行不再声明 `order`，继承宿主原生值（测试曾发现 `order` 上的 `!!js` 表达式在该 schema 校验环节不按数值求值，故弃用该写法）。
+
+**0.3.0-rc.1 隔离冒烟**：使用与本仓库 rc.5 fixture 相同的隔离 home/假 provider 环境跑全部三阶段——五个预设（含 chat）热切换与 stock 命令禁用/恢复、双 peer 设置持久化与会话级后端差异、严格 Settings RPC 与修订冲突拒绝、模型 compress 工具落块并隐藏工具对、普通 fork 首个出站请求已含摘要、模型生成 T2/T3 父链与原文、provider 确认溢出前缩减、非法 ledger 出站前拒绝、JSONL 冷重启恢复与重启后读工具。**边界不变**：桌面实机的视觉与浏览器验收仍只在 0.2.2-rc.5 完成；把 rc.1 的围栏纳入只是允许安装尝试，不是完整运行时支持背书。
+
+**Node 说明**：rc.1 声明 `engines.node ^24.22.3 || >=26.13.1`。实测该 CLI 在 Node 24.19（PATH）与 Electron-as-Node 24.21.0 下均可启动（engines 只是元数据，未强制自检）；但正式 0.3.0 Desktop 发行版自身的运行时要求以宿主发布说明为准，本插件不为此背书。本插件 Node 引擎仍为 `>=24.9`。
+
 ## v0.3.1：围栏覆盖全部已发布 0.2.2-* / 0.2.3-*，实机基线仍为 rc.5
 
 v0.3.1 同时包含「来源与层级」返回按钮修复和版本围栏放宽。

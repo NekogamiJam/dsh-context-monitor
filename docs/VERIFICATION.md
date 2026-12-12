@@ -1,5 +1,65 @@
 # Verification and privacy notes
 
+## v0.3.4: the 0.3.0-line fence, the `chat` preset, and edition-aware mount completeness
+
+Static review (0.2.3-alpha.4 → 0.3.0-rc.1, per-package source diff of the npm
+tarballs): `dsh-compaction`, `dsh-compaction-basic`, `dsh-commands`,
+`dsh-command-compact`, `dsh-token-meter`, `dsh-api-remotes`, `dsh-base`,
+`dsh-client-ui-input-trigger`, `dsh-client-ui-commands` and
+`dsh-client-ui-slots` have zero src diffs. `dsh-session` only adds the `rewind`
+origin classification. `dsh-session-projection` refactors its internals while
+`ProjectionDefinition` (the registration contract this plugin implements) stays
+field-identical. `dsh-agent-preset-registry` adds the `chat` preset copy, an
+`agentPresetSelectable` projection and the `agent-preset/selected` event; the
+monitor's fold ignores unknown events and the vendored engine treats unaudited
+kinds as barriers. `dsh-web-app` presets keep their compaction groups; only
+preset `order` values shift (a new fifth `chat` preset) and additive root rows
+appear.
+
+Adaptations shipped in v0.3.4, each verified against the rc.1 preset files:
+
+- A same-id `preset-chat` override row, mirroring the native chat preset with
+  the compaction group swapped to the plugin participant; the row is disabled
+  unless the host version starts with `0.3.0-`, so the rc.5 composition still
+  ships exactly four presets.
+- The four alpha-line version gates (`tool-cordis`, PTC `customSkillDirs`, PTC
+  plugin-manager tools, cordis `tool-skill` exclusions) now treat `0.2.3-*` and
+  `0.3.0-*` alike; rc.1 preset files are shape-identical to 0.2.3-alpha.4.
+- Preset `order` is no longer re-declared: it inherits the host's native value.
+  A `!!js` expression on `order` reached schema validation as an object
+  (`$.order expected number but got [object Object]`) and broke composition on
+  rc.1, so that spelling is banned and guarded by a source test.
+- The coordinator derives mount completeness from the presets the host reports
+  (`inspectCompositions`) instead of the static managed list. A preset the
+  edition does not ship never blocks; a reported but unmounted managed preset
+  still blocks. A startup re-sample loop re-checks once the asynchronous preset
+  compositions mature, because nothing emits an event for that. This replaced
+  an earlier draft that cached the cohort before maturity and blocked both
+  editions; a second draft that sampled a stable-but-immature view was also
+  rejected. The shipped form was verified by full smokes on both baselines.
+
+Isolated fake-provider smoke (`scripts/acp-isolated-web-smoke.mjs`,
+`DCM_SMOKE_FIXTURE` selects the host tree): **0.2.2-rc.5 — 4 managed presets,
+all phases pass; 0.3.0-rc.1 — 5 managed presets (incl. `chat`), all phases
+pass**. Phases cover preset hot toggle with stock-command disable/restore,
+two-peer settings persistence and per-session backend divergence, strict
+Settings RPC with revision-conflict refusal, the model compress tool committing
+a block and hiding its pair, an ordinary fork whose first provider request is
+already compacted, model-generated T2/T3 lineage, provider-confirmed overflow
+reduction before retry, invalid-ledger rejection before dispatch, and JSONL
+cold restart with post-restart read tools. 130/130 unit tests and `npm run
+check` pass. **Desktop visual verification remains rc.5-only; no 0.3.0-* host
+was run on the desktop, and the rc.1 CLI's `engines.node ^24.22.3` is metadata
+it does not enforce (verified by launching it on Node 24.19 and
+Electron-as-Node 24.21.0).**
+
+One production-profile incident during development, no damage: an isolated
+`plugin add` was run once without `DSH_HOME` pointed at the fixture, so it
+attempted the production `web` profile and failed mid-transaction (network
+error fetching the profile's existing Kiva dependency). Verified afterwards:
+the profile manifest, lockfile, patch and node_modules were unchanged and the
+existing `billion-context-dsh@0.2.272` install intact.
+
 ## v0.3.3: bounded waits in the ACP coordinator (the real unload hang)
 
 The plugin could freeze the Host on unload and on settings Apply. Measured in a

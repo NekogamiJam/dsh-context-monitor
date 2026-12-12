@@ -35,6 +35,7 @@ export function apply(ctx, config) {
   const coordinator=state.c;
   let current;
   const participant={
+    id:config.preset,
     async mount(snapshot,token){
       const runtime={...coordinator.runtime(token,snapshot.enabled,snapshot),settingsCommand:state.settingsCommand()};
       const engine=snapshot.enabled ? (await import('./vendor/index.js')).AcpCompactionEngine : guardedStock(runtime);

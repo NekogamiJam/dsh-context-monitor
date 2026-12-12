@@ -2,7 +2,11 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
 import { parseAcpConfig } from './config.js';
 
-export const MANAGED_PRESETS = Object.freeze(['standard','ptc','minimal','cordis']);
+// The presets this package ships a `context-monitor-acp-*` participant row
+// for. The 0.3.0-line Web patch adds the fifth built-in `chat` preset and our
+// patch defines it (disabled on 0.2.2-* hosts), so the list covers both
+// editions; absent presets simply never attach on the older line.
+export const MANAGED_PRESETS = Object.freeze(['standard','ptc','minimal','cordis','chat']);
 const AUTO = new Set(['nudge','overflow','pressure','prompt']);
 /**
  * Upper bound on the politeness drain before a backend swap. Long enough for a
@@ -39,13 +43,18 @@ export class AcpCoordinator {
   #notify;
   #log;
   #required;
+  #cohort;
   #validate;
   #drain;
   #drainAbort=new AbortController();
   #detach=0;
 
-  constructor({block=()=>null, notify=()=>{}, report=()=>{}, validate=()=>{}, drain=()=>{}, required=MANAGED_PRESETS}={}) {
+  constructor({block=()=>null, notify=()=>{}, report=()=>{}, validate=()=>{}, drain=()=>{}, required=MANAGED_PRESETS, cohort=null}={}) {
     this.#block=block; this.#notify=notify; this.#log=report; this.#validate=validate; this.#drain=drain; this.#required=required;
+    // The set of presets this Host edition actually reports. Defaults to the
+    // full managed list; the real host passes the live composition ids, so a
+    // preset the edition does not ship (rc.5 has no `chat`) never blocks.
+    this.#cohort=cohort ?? (()=>[...this.#required]);
   }
   status() {
     return {...this.#snapshot,configApplied:this.#admitting && isDeepStrictEqual(this.#requested,this.#applied)};
@@ -133,7 +142,13 @@ export class AcpCoordinator {
     return this.#tail;
   }
   #plan(requested) {
-    const expected=this.#required.every(id=>this.#scopes.get(id)?.size===1);
+    // Only presets the host actually reports are required to be mounted: the
+    // 0.3.0-line `chat` preset must not block hosts without it, and a reported
+    // but unmounted managed preset (our row failed to apply) still blocks.
+    // Compositions mature asynchronously; every attach queues a recheck and the
+    // host re-samples during startup, so late-reporting presets are verified.
+    const reported=this.#cohort().filter(id=>this.#required.includes(id));
+    const expected=reported.every(id=>this.#scopes.get(id)?.size===1);
     const existing=[...this.#scopes.values()].flatMap(rows=>[...rows]).filter(p=>!p.closing);
     const reason=requested.enabled ? (this.#block() ?? (!expected ? 'unmanaged-preset' : null)) : null;
     return {expected,existing,reason,candidate:reason ? {...requested,enabled:false} : requested};

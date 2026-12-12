@@ -1,10 +1,10 @@
 # 上下文监控 / DSH context monitor
 
-**`dsh-context-monitor` v0.3.3** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
+**`dsh-context-monitor` v0.3.4** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
 
 ## DSH 版本兼容性
 
-v0.3.3 的唯一实机运行时保证基线仍是 **DSH 0.2.2-rc.5** 的 Desktop/Web 四个内置预设。版本围栏已放宽到覆盖 `0.2.2-*` 与 `0.2.3-*` 两条已发布预发布线（含 alpha 与 rc），这只是**允许安装尝试**的范围：除 rc.5 外，各版本只做过发布包源码与依赖清单的静态核对，**未逐版本启动宿主实测，不代表已可用**。详见[兼容性与静态审查记录](docs/COMPATIBILITY.md)。
+v0.3.4 的唯一实机运行时保证基线仍是 **DSH 0.2.2-rc.5** 的 Desktop/Web 预设。版本围栏覆盖 `0.2.2-*`、`0.2.3-*` 与 `0.3.0-*` 三条已发布预发布线（含 alpha 与 rc）。这只是**允许安装尝试**的范围：除 rc.5 外，0.2.2 与 0.2.3 各版本只做过发布包源码与依赖清单的静态核对，**未逐版本启动宿主实测，不代表已可用**；`0.3.0-rc.1` 额外通过了隔离假 provider 宿主的自动化冒烟，但**未在任何 DSH 0.3.0-* Desktop 实测，桌面实机视觉与浏览器验收仍只在 0.2.2-rc.5 完成**。详见[兼容性与静态审查记录](docs/COMPATIBILITY.md)。
 
 ## 用法与功能
 
@@ -83,6 +83,11 @@ npm run check
 实现和测试范围见 [验证记录](docs/VERIFICATION.md)。隔离假 provider 抓取验证了普通 fork 与重启后的首个请求使用压缩表层；这不等于真实 provider 的费用验证。监控面板中的块数不能证明出站行为，本插件也不是旧代理迁移器。
 
 ## 更新日志
+
+### v0.3.4
+- **兼容范围加入 `0.3.0-*` 线**：围栏与全部 `@deepseek-ai/dsh-*` peer 增加第三段 `>=0.3.0-0 <0.3.1-0`（semver 预发布规则要求逐线分段）。`0.3.0-rc.1` 通过了隔离假 provider 宿主的全部冒烟（五预设热切换、普通 fork 首请求压缩、T2/T3、溢出重试、非法 ledger 拒绝、JSONL 冷重启）；`0.3.0-alpha.1` 仍为静态审查。
+- **新增 `chat` 预设覆盖**：0.3.0 线的 Web 补丁新增第五个内置预设 `chat`。本插件现在自带该预设的同 id 覆盖行（仅 `0.3.0-*` 宿主启用，rc.5 组合不变），内置 ACP 因此覆盖该线全部五个预设；协调器按宿主实际报告的预设集合判定挂载完整性。
+- **alpha 适配门控扩展**：`cordis.patch.yml` 中按版本条件化的四处 alpha 线差异（`tool-cordis`、PTC 技能目录、PTC 插件管理工具、cordis 技能排除）现在同时覆盖 `0.2.3-*` 与 `0.3.0-*`；预设 `order` 改为继承宿主原生值，不再在覆盖行中声明。
 
 ### v0.3.3
 - 修复卸载、应用设置和启动时可能卡死宿主的问题。以前只要存在未结束的 Agent 回合，协调器就会无限期等待它：挂载无法进入 `on`、卸载与切换也会一直挂着。现在这几处等待都有上限（2 秒）——它们只是礼貌性的让路，并不是正确性要求，超时后照常完成切换，旧后端由代际标记作废并在挂载新后端前卸载。真实 Cordis 环境实测已通过。

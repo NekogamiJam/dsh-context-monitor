@@ -35,7 +35,7 @@ test('strict checkpoint schema rejects corrupt state and accepts all reducer var
   assert.equal(JSON.stringify(state).includes('"text":"summary"'),false);
 });
 
-test('manifest exports runtime resources and scopes ACP to the four Web presets', () => {
+test('manifest exports runtime resources and scopes ACP to the Web presets', () => {
   const manifest = JSON.parse(readFileSync(new URL('package.json',root),'utf8'));
   for (const path of ['index.js','model.js','client.js','icon.svg','README.md','LICENSE','locale/zh.json','locale/en.json','cordis.patch.yml']) assert.ok(existsSync(new URL(path,root)),path);
   assert.equal(manifest.name,'dsh-context-monitor');
@@ -48,6 +48,10 @@ test('manifest exports runtime resources and scopes ACP to the four Web presets'
     assert.match(patch,new RegExp(`^\u002d id: preset-${id}$`,'m'));
     assert.equal(patch.split(`- id: context-monitor-acp-${id}`).length,2);
   }
+  // The fifth preset exists only on 0.3.0-* hosts and must stay disabled elsewhere.
+  assert.match(patch,/^\u002d id: preset-chat$/m);
+  assert.equal(patch.split('- id: context-monitor-acp-chat').length,2);
+  assert.match(patch,/preset-chat[\s\S]{0,400}?disabled: !!js "[^"]*!process[\s\S]{0,200}?startsWith\('0\.3\.0-'\)"/);
   assert.doesNotMatch(patch,/- id: (?:command-compact|compaction-basic)\s*$/m);
   assert.match(manifest.exports['./acp'],/acp\/host\.js$/);
   assert.match(manifest.exports['./acp/preset'],/acp\/preset\.js$/);

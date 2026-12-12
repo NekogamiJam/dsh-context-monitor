@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 
-const fixture=resolve('artifacts/rc5-fake-provider-host');
+const fixture=resolve(process.env.DCM_SMOKE_FIXTURE??'artifacts/rc5-fake-provider-host');
 const nodeModules=join(fixture,'node_modules');
 const caseId=process.env.DCM_SMOKE_CASE ?? '';
 assert.match(caseId,/^[a-zA-Z0-9-]{0,80}$/);
@@ -57,11 +57,15 @@ try {
     await acp.c.idle();
     assert.equal(acp.status().phase,enabled?'on':'off',String(acp.diagnostic?.stack??acp.status().reason));
   };
-  const agents=[];
-  for(const agentPreset of ['standard','ptc','minimal','cordis']){
+  // Presets without an ACP participant row (e.g. the 0.3.0-line `chat` preset)
+  // stay stock while the profile is on: the per-session status must say so.
+  const managedPresets=['standard','ptc','minimal','cordis','chat'];
+  const presetIds=ctx.agentPresets.inspectCompositions().map(r=>r.id);
+  const agents=[];const unmanaged=[];
+  for(const agentPreset of presetIds){
     const {sessionId}=await ctx.sessionController.create({cwd:workspace,agentPreset});
     const agent=ctx.agents.get(sessionId);assert.ok(agent,agentPreset);
-    agents.push(agent);
+    (managedPresets.includes(agentPreset)?agents:unmanaged).push(agent);
   }
   const execute=(agent,line)=>ctx.commands.execute(agent,line,[],AbortSignal.timeout(10_000));
   const assertSessionBackend=async (agent,backend)=>assert.deepEqual(await callSessionStatus(ctx.connection.browserPeer,agent.id),{backend,unmanaged:false});
@@ -73,6 +77,12 @@ try {
     assert.equal(await execute(agent,'/compact'),undefined,'ACP must not register a Host /compact handler');
     assert.equal((await execute(agent,'/acp-prune status')).result.kind,'success');
   }
+  for(const agent of unmanaged){
+    await assertSessionBackend(agent,'stock');
+    assert.deepEqual(await callSessionStatus(ctx.connection.browserPeer,agent.id),{backend:'stock',unmanaged:true});
+    assert.ok(!ctx.commands.list(agent).some(row=>row.name==='acp-prune'));
+    assert.equal((await execute(agent,'/compact')).result.kind,'success');
+  }
   await set(false);
   for(const agent of agents){
     await assertSessionBackend(agent,'stock');
@@ -80,7 +90,7 @@ try {
     assert.equal((await execute(agent,'/compact')).result.kind,'success');
   }
   await set(true);
-  console.log('pass: four live presets, settings hot toggle, ACP status and stock command disabled/restored');
+  console.log(`pass: ${agents.length} managed presets (+${unmanaged.length} unmanaged) live, settings hot toggle, ACP status and stock command disabled/restored`);
 
   if(process.argv.includes('--rpc-check')) {
     // Independent owner peers over the same strict gateway as the browser;

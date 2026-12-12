@@ -42,8 +42,32 @@ export class ContextMonitorAcp extends TypertRemoteService {
   static Config=makeHostConfig(z);
   constructor(ctx, config) {
     super(ctx,'contextMonitorAcp');
+    // The cohort of presets this edition actually reports. Preset compositions
+    // mature asynchronously some time after the attach effects run, and nothing
+    // emits an event when they do, so during startup the cohort is re-sampled
+    // on a short delay until two consecutive samples agree; every change queues
+    // one more recheck. Later plan calls sample the registry live.
+    ctx.effect(()=>{
+      void (async()=>{
+        try {
+          let last=[];let stable=0;
+          for(let round=0;round<10;round++){
+            await new Promise(resolve=>setTimeout(resolve,120));
+            const ids=(ctx.get('agentPresets')?.inspectCompositions() ?? []).map(row=>row.id);
+            const changed=!isDeepStrictEqual(ids,cohortIds);
+            if(changed){cohortIds=ids;void this.c.recheck();}
+            stable=isDeepStrictEqual(ids,last)?stable+1:0;
+            last=ids;
+            if(stable>=2)break;
+          }
+        } catch {}
+      })();
+    });
     this.c=new AcpCoordinator({
       block:()=>conflict(ctx),notify:()=>ctx.emit('commands/change'),validate:validateAdvancedConfig,
+      // `expected` follows the presets this edition actually reports, so the
+      // 0.3.0-line `chat` preset blocks only when it exists and is unmanaged.
+      cohort:()=>(ctx.get('agentPresets')?.inspectCompositions() ?? []).map(row=>row.id),
       drain:()=>Promise.allSettled((ctx.get('agents')?.list()??[]).filter(agent=>agent.status!=='idle').map(agent=>agent.whenIdle())),
       report:error=>{this.diagnostic=error;ctx.logger.warn('context-monitor ACP scope failed; check the effective profile and preset composition');},
     });

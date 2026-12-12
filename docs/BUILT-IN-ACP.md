@@ -1,10 +1,10 @@
-# 内置 Active Context Pruning（v0.3.1）
+# 内置 Active Context Pruning（v0.3.4）
 
 上下文监控页的投影仍然只读。可选内置 ACP 是另一部分：它在启用时提供 `compress`、`decompress`、`search_context`、`acp_status`，使用 DSH 的原生表层替换与持久检查点。它不经 bili HTTP 代理，也不安装或调用独立 `billion-context-dsh` 包。
 
 ## 兼容范围与升级
 
-v0.3.1 的**实机运行验证基线仍是 DSH 0.2.2-rc.5**、Node ≥24.9，覆盖该版 Desktop/Web 的 `standard`、`ptc`、`minimal` 和 `cordis` 预设。版本围栏已放宽到覆盖 `0.2.2-*` 与 `0.2.3-*` 两条已发布预发布线的全部版本；这是**允许安装尝试**的范围，不是实测范围。除 rc.5 外的版本（0.2.2 的 alpha.2/alpha.3/rc.1–rc.4，以及 0.2.3-alpha.1–alpha.4）只做过源码与包清单审查。版本范围和测试限制见[兼容性说明](COMPATIBILITY.md)。
+v0.3.4 的**实机运行验证基线仍是 DSH 0.2.2-rc.5**、Node ≥24.9，覆盖该版 Desktop/Web 的 `standard`、`ptc`、`minimal` 和 `cordis` 预设。版本围栏覆盖 `0.2.2-*`、`0.2.3-*` 与 `0.3.0-*` 三条已发布预发布线；这是**允许安装尝试**的范围，不是实测范围。除 rc.5 外的版本只做过源码与包清单审查；`0.3.0-rc.1` 另通过隔离假 provider 宿主冒烟（含其新增的 `chat` 预设），但未在任何 DSH 0.3.0-* Desktop 实测。版本范围和测试限制见[兼容性说明](COMPATIBILITY.md)。
 
 **不要与独立 `billion-context-dsh`、旧 bili 或其他压缩插件并装启用。** 如果已经安装独立后端，先按宿主界面停用或移除，再单独验证本候选。检测到在用的其他后端、无法接管的预设或旧预设修订时，显示原因而不是强行覆盖用户配置。监控独立工作；关闭内置引擎后，受管理预设恢复 DSH 原生压缩和 `/compact`。
 
@@ -32,7 +32,15 @@ v0.3.1 的**实机运行验证基线仍是 DSH 0.2.2-rc.5**、Node ≥24.9，覆
 
 在「上下文监控」设置中勾选 **显示 ACP 命令快捷项**，再按 **应用**。这个开关默认关闭。开启后，只有当前菜单结果包含 `/acp-prune` 时，才在其后显示 `status`、`compress` 和 `decompress`。选取快捷项只替换当前斜杠输入范围，保留其余草稿和附件，提交仍由你确认。压缩需明确范围与摘要，解压需块引用。手输语法仍为 `/acp-prune [status|compress|decompress|config]`。
 
-停用、移除或覆盖安装本插件不再等待进行中的回合：协调器会立即中断空闲等待，让宿主的插件卸载流程继续，进行中的压缩操作仍按既有事务收尾。这一点与「切换生效后端」不同，后者仍会等待当前写入结束。
+停用、移除或覆盖安装本插件不会卡住宿主：协调器对「等待进行中回合」只做有上限的让路（默认 2 秒），超时后照常完成切换并作废旧后端；卸载路径则直接跳过该等待。切换生效后端同样受这个上限保护：它仍会尽量等当前写入收尾，但不会无限期挂起。
+
+## 不要手写 composition 行
+
+插件包自带 `cordis.patch.yml`，并由 `package.json` 的 `dsh.bundle.patch` 声明。安装时宿主会自动把它叠进 profile 的 composition，其中已经 `insert` 了 `local-context-monitor` 和 `context-monitor-acp` 两行，同时按预设提供 `preset-standard`、`preset-ptc`、`preset-minimal`、`preset-cordis` 的覆盖。
+
+因此**不要在 profile 自己的 `cordis.patch.yml` 里再写这两行**。写上去是同 id 的重复声明，功能上不会让插件多工作一次，只会让「插件到底由谁挂载」变得含糊，排查卸载问题时多一层干扰。判断是否已启用，看实时插件清单里这两行的 `fiberPhase` 是否为 `active`，而不是看 profile 补丁里有没有对应文本。
+
+只有一种例外：你需要覆盖插件自带的默认配置。此时写同 id 的行并带上你的 `config`，宿主会用你的行覆盖 bundle 行。
 
 ## 归属
 
