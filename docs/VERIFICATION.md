@@ -1,5 +1,11 @@
 # Verification and privacy notes
 
+## v0.4.0: pressure calibration and linked trend charts
+
+- `acp-isolated-web-smoke.mjs --pressure-check` exercises the packaged adapter on isolated Web hosts (DSH 0.2.2-rc.5 and 0.3.0-rc.1). A loopback-only provider bills synthetic input at a deliberately different density from the local heuristic. The test checks calibrated guidance, occupancy on status drilldowns and the compress/decompress receipts, a smaller post-fold reading that tracks the next provider input, and delivery of the receipt after the compress pair is cleaned up. An ordinary fork starts without the parent's calibration; missing usage falls back instead of extending the prior calibration.
+- The settings/shortcuts, tiering, ordinary-fork first-request, overflow-retry, invalid-ledger and cold-reopen suites were repeated on both baselines. A clean build from the pinned upstream archive produced the same engine bytes; the kernel pin and durable shadow-price vocabulary are unchanged.
+- The chart tests use synthetic histories beyond 600 samples to check replay, wire validation, panning to earlier samples and zooming out. The model-switch tests run the generated adapter with synthetic stream settlements: both model and provider switches invalidate calibration before the next request, an idle A → B → A cannot revive it, and late settlement cannot seed the wrong route. These automated tests are not evidence of accuracy across all real tokenizers. The v0.4.0 trial was also installed on DSH 0.3.0-rc.4 Desktop for chart feedback; this was not a full provider or physical touchscreen validation.
+
 ## v0.3.4: the 0.3.0-line fence, the `chat` preset, and edition-aware mount completeness
 
 Static review (0.2.3-alpha.4 → 0.3.0-rc.1, per-package source diff of the npm

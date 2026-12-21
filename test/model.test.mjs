@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  KEY, MAX_SAMPLES, MAX_BLOCKS,
+  KEY, MAX_BLOCKS,
   initialState, readLedger, usageSample, fold,
 } from '../model.js';
 
@@ -51,7 +51,6 @@ test('initialState: exact shape and null/zero defaults', () => {
   assert.deepEqual(s.blocks, []);
   assert.equal(s.sampleCount, 0);
   assert.equal(s.blockCount, 0);
-  assert.equal(s.droppedSamples, 0);
   assert.equal(s.droppedBlocks, 0);
   assert.equal(s.malformedLedgers, 0);
   assert.equal(KEY, 'localContextMonitor');
@@ -252,7 +251,6 @@ test('fold: repeated same (turn,step) replaces the visible sample, counted once'
   assert.equal(s.sampleCount, 1); // dedup: only one logical sample
   assert.equal(s.samples.length, 1);
   assert.equal(s.samples.at(-1).seq, 3); // last assembly wins
-  assert.equal(s.droppedSamples, 0);
 });
 
 test('fold: a different step appends (counted again)', () => {
@@ -525,17 +523,22 @@ test('fold: ignored events return the SAME reference', () => {
   assert.equal(fold(s, ev('compaction/summary', { rawOutput: [] }, { seq: 1 })), s); // no id
 });
 
-// ================= 14. fold: caps 600 / 400 =================
-test('fold: samples capped at MAX_SAMPLES (600), overflow tracked', () => {
-  assert.equal(MAX_SAMPLES, 600);
-  let s = initialState();
-  for (let i = 0; i < 601; i++) {
-    s = fold(s, ev('assistant/message', { usage: { inputTokens: 10 }, turn: i, step: 0 }, { seq: i }));
-  }
-  assert.equal(s.samples.length, 600);
-  assert.equal(s.droppedSamples, 1);
-  assert.equal(s.sampleCount, 601); // logical count includes the dropped one
-  assert.equal(s.samples.at(0).turn, 1); // turn 0 fell off the tail
+// ================= 14. Full usage history; bounded summaries =================
+test('fold: replay retains usage beyond the default 600-point chart window', () => {
+  const events = Array.from({ length: 1350 }, (_, i) =>
+    ev('assistant/message', { usage: { inputTokens: 10 + i }, turn: i, step: 0 }, { seq: 2 * i, time: 1000 + i }));
+  const s = events.reduce(fold, initialState());
+  assert.equal(s.samples.length, 1350);
+  assert.equal(s.sampleCount, 1350);
+  assert.equal(s.samples[0].seq, 0);
+  assert.equal(s.samples[0].time, 1000);
+  assert.equal(s.samples.at(-600).turn, 750);
+  assert.equal(s.samples.at(-1).seq, 2698);
+  const revised = fold(s, ev('assistant/message', { usage: { inputTokens: 81 }, turn: 1349, step: 0 }, { seq: 2699 }));
+  assert.equal(revised.samples.length, 1350);
+  assert.equal(revised.sampleCount, 1350);
+  assert.equal(revised.samples.at(-1).seq, 2699);
+  assert.equal(revised.samples[0], s.samples[0]);
 });
 
 test('fold: blocks capped at MAX_BLOCKS (400), overflow tracked', () => {

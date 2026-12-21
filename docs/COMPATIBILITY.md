@@ -1,5 +1,9 @@
 # DSH compatibility / DSH 版本兼容性
 
+## v0.4.0：围栏不变，增加 Desktop 趋势图试用记录
+
+宿主版本围栏及 peer 依赖沿用 v0.3.4。DSH `0.3.0-rc.4` Desktop 上安装了本版候选并试用了趋势图界面；这不是对该宿主所有预设或所有 provider 的完整验收。完整 usage 历史重放及模型切换后的校准隔离覆盖在自动化测试中，详见[验证记录](VERIFICATION.md)。下列段落保留各历史版本发布时的验证范围。
+
 ## v0.3.4：围栏加入 0.3.0-* 线，`chat` 预设纳入覆盖
 
 官方 npm 的 dist-tags：`latest` 仍是 `0.2.2-rc.5`，`next` 为 `0.3.0-rc.1`，`alpha` 为 `0.3.0-alpha.1`。本版把围栏扩展为三段（semver 的预发布匹配规则要求逐线分段）：
@@ -126,7 +130,7 @@ Since plugin **0.1.5**:
 
 The projection API already existed in the older tags inspected (`0.1.7-rc.2`, `0.2.0-rc.2`, `0.2.1-rc.5`). However, their `ProjectionDefinition.wire` and registration code retain only `viewSchema` and `view`: they do **not** support `summary: false`.
 
-This monitor uses `summary: false` to keep its up-to-600-sample / 400-block payload out of session-list summary snapshots. Older registries silently ignore the extra field and include the payload in summaries. A panel might still render, but that is not equivalent to satisfying the current performance contract. Supporting those releases would need a separate bounded/summary-safe compatibility design and testing; a broad engine range alone is not a fix.
+This monitor uses `summary: false` to keep its usage-sample history and up-to-400-block payload out of session-list summary snapshots. Older registries silently ignore the extra field and include the payload in summaries. A panel might still render, but that is not equivalent to satisfying the current performance contract. Supporting those releases would need a separate bounded/summary-safe compatibility design and testing; a broad engine range alone is not a fix.
 
 旧版并非已证实“完全不能运行”；问题是缺少本插件依赖的摘要流量隔离能力。因此本次选择有证据的 rc.1 下限，不为扩大覆盖面而静默牺牲性能或声称旧版已支持。
 

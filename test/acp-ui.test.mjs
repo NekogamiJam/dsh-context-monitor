@@ -126,10 +126,10 @@ test('clicking a card body or a dialog row opens the summary body',()=>{
   assert.match(source,/onClick:event=>\{if\(event\.target===event\.currentTarget\)openSummary\(block\)\}/);
   assert.match(source,/h\('pre',\{className:'dcm-summary-body'\},summaryAnchor\.summaryText\)/);
   assert.match(source,/t\('noSummaryBody'\)/);
-  // The body rides the projection, bounded, and the state version moved with it.
+  // The body rides the projection and remains bounded; v3 replays older samples.
   assert.match(modelSource,/summaryText: summaryText \? summaryText\.slice\(0, MAX_SUMMARY_CHARS\) : null/);
   assert.match(indexSource,/summaryText: s\(\)/);
-  assert.match(indexSource,/stateVersion: 2/);
+  assert.match(indexSource,/stateVersion: 3/);
 });
 
 test('drilling into a row keeps a back button that returns to the previous anchor',()=>{

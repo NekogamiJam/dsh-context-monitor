@@ -35,6 +35,20 @@ test('strict checkpoint schema rejects corrupt state and accepts all reducer var
   assert.equal(JSON.stringify(state).includes('"text":"summary"'),false);
 });
 
+test('projection v3 invalidates capped checkpoints and serves the whole usage history', () => {
+  const events=Array.from({ length: 1201 }, (_,seq)=>({type:'assistant/message',seq,time:1000+seq,
+    data:{turn:seq,step:0,usage:{inputTokens:16}}}));
+  const replay=events.reduce(definition.apply,definition.init());
+  const oldCheckpoint={...replay,samples:replay.samples.slice(-600),droppedSamples:601};
+  assert.equal(definition.stateVersion,3);
+  assert.equal(definition.stateSchema.safeParse(oldCheckpoint).success,false);
+  const view=definition.wire.viewSchema.parse(definition.wire.view(replay));
+  assert.equal(view.samples.length,1201);
+  assert.equal(view.samples[0].seq,0);
+  assert.equal(view.samples.at(-1).time,2200);
+  assert.equal(definition.wire.summary,false);
+});
+
 test('manifest exports runtime resources and scopes ACP to the Web presets', () => {
   const manifest = JSON.parse(readFileSync(new URL('package.json',root),'utf8'));
   for (const path of ['index.js','model.js','client.js','icon.svg','README.md','LICENSE','locale/zh.json','locale/en.json','cordis.patch.yml']) assert.ok(existsSync(new URL(path,root)),path);

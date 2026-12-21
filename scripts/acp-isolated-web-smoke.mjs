@@ -165,6 +165,16 @@ try {
   const scheduledTools=new Map();
   const scheduledOverflow=new Set();
   const pausedRequests=new Map();
+  const pressureCheck=process.argv.includes('--pressure-check');
+  const noUsage=new Set();
+  const usageFor=(messages,sessionId)=>{
+    if(noUsage.has(sessionId))return;
+    if(!pressureCheck)return {inputTokens:100,outputTokens:8};
+    // Deliberately price fixture text more densely than the local heuristic.
+    const chars=messages.flatMap(message=>message.content).reduce((n,block)=>n+(block.text?.length??0),0);
+    const input=4000+Math.ceil(chars/2);
+    return {inputTokens:input-700,cacheReadTokens:500,cacheWriteTokens:200,outputTokens:8};
+  };
   class LocalOnly extends LlmAdapter {
     async listModels(provider){return [{provider,id:'smoke-model',name:'Fixture model'}];}
     async resolveModel(provider,id){return {provider,id,name:'Fixture model',context:{contextWindow:128_000},defaultMaxTokens:2_048};}
@@ -179,19 +189,21 @@ try {
         return;
       }
       const tool=purpose===undefined ? scheduledTools.get(sessionId) : undefined;
+      const usage=usageFor(messages,sessionId);
       if(tool){
         scheduledTools.delete(sessionId);
         assert.ok(tools.some(x=>x.name===tool.name),'tool must appear in the actual provider catalog');
         yield {type:'block-start',index:0,blockType:'tool-call'};
         yield {type:'tool-call-delta',index:0,id:tool.id,name:tool.name,argumentsDelta:tool.arguments};
         yield {type:'block-end',index:0,block:tool};
+        if(pressureCheck&&usage)yield {type:'usage',usage};
         yield {type:'finish',reason:{kind:'tool-calls'}};
         return;
       }
       yield {type:'block-start',index:0,blockType:'text'};
       yield {type:'text-delta',index:0,text};
       yield {type:'block-end',index:0,block:{type:'text',text}};
-      yield {type:'usage',usage:{inputTokens:100,outputTokens:8}};
+      if(usage)yield {type:'usage',usage};
       yield {type:'finish',reason:{kind:'stop'}};
     }
   }
@@ -211,7 +223,60 @@ try {
     return result;
   };
   try {
-    if(process.argv.includes('--reopen')){
+    if(pressureCheck){
+      const {billedInput,calibratedTokens,nextPressureAnchor,kernelConfigFor,pressureLine}=await load(join(home,'profiles','web','node_modules','dsh-context-monitor','acp','vendor','engine.js'));
+      assert.equal(billedInput({inputTokens:4000,cacheReadTokens:500,cacheWriteTokens:200,outputTokens:99}),4700);
+      assert.equal(billedInput({inputTokens:4,cacheReadTokens:-1}),undefined);
+      const stamp={route:{provider:'fake',model:'first'},header:{tools:[]},surface:1000};
+      const first=nextPressureAnchor(undefined,stamp,4200);
+      assert.equal(calibratedTokens(first,1500),undefined);
+      const fit=nextPressureAnchor(first,{...stamp,header:{tools:[]},surface:2000},6200);
+      assert.equal(calibratedTokens(fit,1600),5400);
+      assert.equal(calibratedTokens(nextPressureAnchor(fit,{...stamp,route:{provider:'fake',model:'second'}},6000),1800),undefined);
+      assert.match(pressureLine({tokens:140000,source:'local estimate'},{source:'default',limit:128000}),/budget unknown/);
+      const base=kernelConfigFor({modelContextLimit:36000}).nudge;
+      const tuned=kernelConfigFor({modelContextLimit:36000,nudgeGrowthIntervalTokens:9000}).nudge;
+      assert.deepEqual(tuned,{...base,minGrowthFloor:9000,minGrowthRatio:0});
+      const current=form();
+      await ctx.settings.mutate('context-monitor-acp',[{op:'set',path:['acp'],value:{...current.value.acp,modelContextLimit:52_000,nudgeMinContextLimitPct:0.15,nudgeMaxContextLimitPct:0.35,nudgeEmergencyThresholdPct:0.94,nudgeGrowthIntervalTokens:20_000,nudgeMessages:{normal:'Fixture-specific advice: prefer several consumed ranges in one batch.'}}}],current.revision);
+      await acp.c.idle();
+      assert.equal(acp.status().configApplied,true);
+      const agent=agents[0];await select(agent);
+      const receipt=result=>result.data.message.content.map(item=>item.text??'').join('\n');
+      const marker='meter-source-'+randomUUID();
+      for(let i=0;i<9;i++)await prompt(agent,`Synthetic calibration turn ${i}${i===1?' '+marker:''}\n${'Comparable ASCII fixture from a consumed turn. '.repeat(150)}`);
+      const original=agent.session.snapshotEvents(0);
+      const nudges=original.filter(e=>e.type==='user/message'&&e.data.source?.kind==='plugin:acp-nudge').map(e=>e.data.content.map(b=>b.text).join('\n'));
+      const matchedNudge=nudges.find(text=>text.includes('Fixture-specific advice')&&text.includes('[calibrated]'));
+      const overview=receipt(await useTool(agent,'acp_status',{scope:'compressed'}));
+      assert.match(overview,/Estimated input occupancy: .*\(\d+%\).*\[calibrated\]/);
+      const diagnostic=matchedNudge ? '' : (await execute(agent,'/acp-prune status')).result.text;
+      assert.match(matchedNudge??'',/Estimated input occupancy: .*\(\d+%\).*last settled input/,`pressure gate did not emit calibrated normal occupancy: ${JSON.stringify(nudges.map(n=>n.split('\n').filter(line=>line.includes('occupancy')||line.includes('Fixture-specific')||line.includes('Compress now'))))}\n${diagnostic}`);
+      const start=original.find(e=>e.type==='user/message'&&JSON.stringify(e.data.content).includes(marker)).seq;
+      const end=original.find(e=>e.seq>start&&e.type==='assistant/message').seq;
+      const compacted=receipt(await useTool(agent,'compress',{content:[{startSeq:start,endSeq:end,summary:'Synthetic calibration source is now summarized. '.repeat(4)}]}));
+      assert.match(compacted,/Compressed 1 block\(s\)/);
+      const levels=/Estimated input occupancy after this call: .*\((\d+)%\).*Before this call: (\d+)%/.exec(compacted);
+      assert.ok(levels&&Number(levels[1])<Number(levels[2]),compacted);
+      const postCompress=captures.findLast(request=>request.sessionId===agent.id&&request.purpose===undefined);
+      assert.ok(JSON.stringify(postCompress?.messages).includes('Estimated input occupancy after this call'),'the next model request sees the compact receipt after pair cleanup');
+      const afterCount=Number(/Estimated input occupancy after this call: ([\d,]+)/.exec(compacted)?.[1].replaceAll(',',''));
+      const next=usageFor(postCompress.messages,agent.id);
+      const exactNext=next.inputTokens+next.cacheReadTokens+next.cacheWriteTokens;
+      assert.ok(Math.abs(afterCount-exactNext)<1500,`post-fold estimate ${afterCount} should track next provider input ${exactNext} plus the small receipt/step overhead`);
+      const restored=receipt(await useTool(agent,'decompress',{blockId:'b1',limit:1}));
+      assert.match(restored,/Estimated input occupancy before this recall output: .*\(\d+%\)/);
+      assert.ok(restored.includes(marker));
+      const forked=await ctx.sessionController.fork({sessionId:agent.id});
+      const child=ctx.agents.get(forked.sessionId);
+      assert.ok(child,'ordinary fork opened a separate live agent');
+      assert.doesNotMatch((await execute(child,'/acp-prune status')).result.text,/\[calibrated\]/,'child must not reuse the parent’s process-local calibration');
+      noUsage.add(agent.id);
+      await prompt(agent,'An intentionally unmetered main request');
+      const gap=receipt(await useTool(agent,'acp_status',{}));
+      assert.doesNotMatch(gap.split('\n')[0],/\[calibrated\]/);
+      console.log('pass: calibrated nudge and all three model tool receipts; successful fold reduced occupancy; unmetered requests fall back');
+    }else if(process.argv.includes('--reopen')){
       const {sessionId,marker,summary}=JSON.parse(readFileSync(join(testRun,'restart-fixture.json'),'utf8'));
       await ctx.sessionController.selectModel({sessionId,provider:'monitor-fake',model:'smoke-model'});
       const reopened=ctx.agents.get(sessionId);

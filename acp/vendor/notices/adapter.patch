@@ -1,5 +1,5 @@
 diff --git a/src/index.ts b/src/index.ts
-index 1e3ba7e..ec76e69 100644
+index 1e3ba7e..2cdffee 100644
 --- a/src/index.ts
 +++ b/src/index.ts
 @@ -35,7 +35,7 @@ import {
@@ -11,7 +11,17 @@ index 1e3ba7e..ec76e69 100644
  import type { Agent } from '@deepseek-ai/dsh-agent'
  import type { Session } from '@deepseek-ai/dsh-session'
  import { CONTEXT_WINDOW_EXCEEDED_CODE } from '@deepseek-ai/dsh-llm'
-@@ -50,6 +50,7 @@ import { DEFAULT_CONTEXT_WINDOW, probeModelWindow, projectedContextWindow, route
+@@ -43,13 +43,16 @@ import { DEFAULT_SESSION_CACHE_LIMIT, LruMap } from './lru.ts'
+ import { AcpStateStore } from './state.ts'
+ import { makeTools, type ToolEnvironment } from './tools.ts'
+ import { acpCommand } from './commands.ts'
+-import { buildNudge, EMERGENCY_NUDGE_MAX_PER_TURN, meterMediaPriceResolver, resolveTokenCount } from './nudge.ts'
++import { buildNudge, EMERGENCY_NUDGE_MAX_PER_TURN, meterMediaPriceResolver, readPressure } from './nudge.ts'
++import { PressureCalibration } from './pressure-calibration.ts'
++export { PressureCalibration, billedInput, calibratedTokens, nextPressureAnchor, pressureLine } from './pressure-calibration.ts'
+ import { ACP_SYSTEM_PROMPT_ORDER } from './system-prompt.ts'
+ import { renderSystemPrompt, resolvePrompts, type AcpPrompts, type ResolvedPrompts } from './prompts.ts'
+ import { DEFAULT_CONTEXT_WINDOW, probeModelWindow, projectedContextWindow, routeFor, selectedRoute, type AcpWindow } from './window.ts'
  import {
    buildCompressibleSeqRanges,
    deferCompressPairHide,
@@ -19,10 +29,10 @@ index 1e3ba7e..ec76e69 100644
    runCompactionTransaction,
    shadowedSeqsOf,
    stripOrphanedSurfaceToolMessages,
-@@ -155,7 +156,14 @@ export {
+@@ -155,7 +158,14 @@ export {
    type SettingsKey,
  } from './settings.ts'
- 
+
 +import { assertAcpRuntime, readInitialRuntimeConfig } from './runtime.ts'
 +import type { AcpRuntime } from './runtime.ts'
 +export { assertAcpRuntime, isAcpRuntime, readInitialRuntimeConfig, runRequiredOperation, validateRecognizedAcpLedgerEntry, type OperationKind, type AcpRuntime } from './runtime.ts'
@@ -34,10 +44,19 @@ index 1e3ba7e..ec76e69 100644
    /**
     * The context window used for pressure decisions, in tokens. When omitted,
     * `autoModelContextLimit` (default true) resolves it automatically: the live
-@@ -276,6 +284,67 @@ export function resolveAcpConfig(config: Partial<AcpConfig> = {}): AcpConfig {
+@@ -186,6 +196,8 @@ export interface AcpConfig {
+    * 80% compaction-basic line shadows it in standard/code/cordis modes).
+    */
+   readonly nudgeEmergencyThresholdPct?: number
++  readonly nudgeGrowthIntervalTokens?: number
++  readonly nudgeMessages?: { readonly normal?: string; readonly emergency?: string }
+   /**
+    * Named bundle for the three nudge thresholds — how eagerly the model is
+    * asked to compress, in one word. One of 'preserve' | 'relaxed' | 'balanced'
+@@ -276,6 +288,71 @@ export function resolveAcpConfig(config: Partial<AcpConfig> = {}): AcpConfig {
    return { ...resolved, maxOverflowRetries }
  }
- 
+
 +export function validateAcpConfig(config: Partial<AcpConfig>): AcpConfig {
 +  const { runtime, ...values } = config
 +  if (runtime !== undefined) assertAcpRuntime(runtime)
@@ -51,6 +70,9 @@ index 1e3ba7e..ec76e69 100644
 +  // DEFAULT_CONTEXT_WINDOW instead of passing an opaque ref to the kernel.
 +  config = { ...config, ...liveSettingsFromRefs(filterSettingsEntry(config)) }
 +  const resolved = validateAcpConfig(config)
++  if (config.nudgeGrowthIntervalTokens !== undefined && (!Number.isSafeInteger(config.nudgeGrowthIntervalTokens) || config.nudgeGrowthIntervalTokens <= 0)) {
++    throw new TypeError('nudgeGrowthIntervalTokens must be a positive safe integer')
++  }
 +  resolvePrompts(config.prompts)
 +  if (config.modelContextLimit !== undefined
 +    && (!Number.isInteger(config.modelContextLimit) || config.modelContextLimit <= 0)) {
@@ -92,6 +114,7 @@ index 1e3ba7e..ec76e69 100644
 +    nudgeMinContextLimitPct: config.nudgeMinContextLimitPct,
 +    nudgeMaxContextLimitPct: config.nudgeMaxContextLimitPct,
 +    nudgeEmergencyThresholdPct: config.nudgeEmergencyThresholdPct,
++    nudgeGrowthIntervalTokens: config.nudgeGrowthIntervalTokens,
 +    coreOverrides: config.coreOverrides,
 +  })
 +  const errors = validateKernelConfig(kernelConfig)
@@ -102,10 +125,10 @@ index 1e3ba7e..ec76e69 100644
  /**
   * Apply `config.preset`, if one was given: an unknown name throws here at
   * construction, and the preset fills ONLY the thresholds the caller left unset.
-@@ -367,6 +436,20 @@ interface OverflowRecoveryResult {
+@@ -367,6 +444,20 @@ interface OverflowRecoveryResult {
    readonly shadowedTokenCount: number
  }
- 
+
 +// Survives a managed engine remount for the same live Session object. On a
 +// process restart, pre-step orphan repair reconstructs the same safety check
 +// from the durable surface instead of relying on this in-memory marker.
@@ -123,16 +146,16 @@ index 1e3ba7e..ec76e69 100644
  /**
   * The ACP compaction backend. Subclasses the seam exactly like
   * `dsh-compaction-basic`; swaps summarization-driven compaction for
-@@ -401,6 +484,8 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -401,6 +492,8 @@ export class AcpCompactionEngine extends CompactionEngine {
     */
    readonly env: ToolEnvironment
- 
+
 +  /** Coordinator lifecycle bridge, when mounted by a managed runtime. */
 +  private readonly runtime?: AcpRuntime
    private readonly lastNudgeTurn = new LruMap<string, number>(DEFAULT_SESSION_CACHE_LIMIT)
    /** Per-session emergency-nudge injection budget for the current user turn (issue #108). */
    private readonly emergencyNudges = new Map<string, { turn: number; count: number }>()
-@@ -424,14 +509,26 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -424,14 +517,26 @@ export class AcpCompactionEngine extends CompactionEngine {
    private readonly overflowSessions = new Map<Session, Agent>()
    constructor(ctx: Context, config: Partial<AcpConfig> = {}) {
      super(ctx)
@@ -165,7 +188,7 @@ index 1e3ba7e..ec76e69 100644
      const ports = this.config.countTokens !== undefined ? { countTokens: this.config.countTokens } : {}
      this.kernel = createCore(ports)
      // The kernel's docFeatures cache (per-doc search features) defaults to an
-@@ -479,7 +576,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -479,7 +584,7 @@ export class AcpCompactionEngine extends CompactionEngine {
      // compositions), row values arrive wrapped in volatile refs — unwrap them
      // for one-shot reads, and keep the RAW filtered entry so the forms path can
      // re-read through those refs live (form writes commit into them in place).
@@ -174,7 +197,7 @@ index 1e3ba7e..ec76e69 100644
      // Construction-time snapshot — what "behaves exactly as composed" means.
      // Detach falls back to THIS, never to the mutable `current`: on the
      // legacy line the provider's own dispose hook resets the source to the
-@@ -489,7 +586,9 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -489,7 +594,9 @@ export class AcpCompactionEngine extends CompactionEngine {
      // than reverting to the composition.
      const initialCurrent: AcpSettings = resolveAcpSettings(liveSettingsFromRefs(compositionEntry))
      let current: AcpSettings = initialCurrent
@@ -185,7 +208,7 @@ index 1e3ba7e..ec76e69 100644
      const engine = this
      const applySettings = (): void => {
        const next = this.readSettingsSource()
-@@ -505,7 +604,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -505,7 +612,7 @@ export class AcpCompactionEngine extends CompactionEngine {
        }
      }
      this.resyncSettings = applySettings
@@ -194,7 +217,7 @@ index 1e3ba7e..ec76e69 100644
      // Detach cleanup shared by both supported paths: cordis disposes the value
      // an inject callback returns when the provider fiber unloads. Without it
      // the engine keeps a dead provider handle (/acp-prune config would still
-@@ -519,7 +618,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -519,7 +626,7 @@ export class AcpCompactionEngine extends CompactionEngine {
        this.settingsService = undefined
        this.readSettingsSource = () => initialCurrent
      }
@@ -203,15 +226,34 @@ index 1e3ba7e..ec76e69 100644
        // Two supported host shapes, detected at runtime (issue #193): the
        // ≤0.1.6 lines expose the legacy `installSection` section seam (the
        // standalone `installSettingsSection` helper this was written against
-@@ -606,6 +705,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -606,6 +713,7 @@ export class AcpCompactionEngine extends CompactionEngine {
      }
- 
+
      const env: ToolEnvironment = {
 +      runtime: this.runtime,
        kernel: this.kernel,
        store: this.store,
        // The settings-exposed knobs read LIVE from the settings source, so a
-@@ -636,7 +736,8 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -623,10 +731,18 @@ export class AcpCompactionEngine extends CompactionEngine {
+       preset: this.config.preset,
+       windowFor: (agent) => this.windowFor(agent),
+       prompts: this.prompts,
++      nudgeMessages: this.config.nudgeMessages,
++      nudgeGrowthIntervalTokens: this.config.nudgeGrowthIntervalTokens,
++      calibration: new PressureCalibration(),
+       compressCallIdsToHide: this.compressCallIdsToHide,
+       settingsCommand: this.settingsCommand,
+     }
+     this.env = env
++    // Observe the main Agent's actual attempt and its durable settlement. No
++    // observation of HTTP traffic, idle title jobs, or unrelated model calls.
++    ctx.on('agent/assistant-stream', ({ agent, frame }) => {
++      if (frame.type !== 'chunk') env.calibration?.observe(agent, frame)
++    })
+
+     // Tools and commands may not be registered yet on cold start: cordis
+     // starts unrelated composition rows concurrently, so the first
+@@ -636,7 +752,8 @@ export class AcpCompactionEngine extends CompactionEngine {
      // restart. Register eagerly, then re-attempt when the service appears
      // (`internal/service`) or the app finishes booting (`ready`); guard so a
      // late callback never double-registers.
@@ -221,7 +263,7 @@ index 1e3ba7e..ec76e69 100644
      if (tools !== undefined) {
        for (const tool of makeTools(env)) tools.register(tool)
      } else {
-@@ -652,7 +753,9 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -652,7 +769,9 @@ export class AcpCompactionEngine extends CompactionEngine {
          if (name === 'tools') registerTools()
        })
      }
@@ -232,7 +274,7 @@ index 1e3ba7e..ec76e69 100644
      if (commands !== undefined) {
        commands.register(acpCommand(env))
      } else {
-@@ -668,6 +771,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -668,12 +787,14 @@ export class AcpCompactionEngine extends CompactionEngine {
          if (name === 'commands') registerCommand()
        })
      }
@@ -240,7 +282,14 @@ index 1e3ba7e..ec76e69 100644
      // After a successful compress tool result is appended, hide its
      // call/result pair. The durable summary node was inserted mid-turn (before
      // the result), so leaving the pair visible would put a user message between
-@@ -694,52 +798,89 @@ export class AcpCompactionEngine extends CompactionEngine {
+     // an assistant tool_calls block and its tool response — strict providers
+     // reject that request with HTTP 400 (issue #18).
+     ctx.on('session/event', (session, event) => {
++      if (event.type === 'model/selection') env.calibration?.select(session, event.data)
+       // An assistant message on a session that just overflowed means the retry
+       // (or a later request) made progress: reset that agent's overflow budget
+       // so a FUTURE overflow gets a fresh recovery chance (host parity).
+@@ -694,52 +815,91 @@ export class AcpCompactionEngine extends CompactionEngine {
        // call/result pairing everywhere, never a per-listener copy.
        const callId = toolCallIdOfResultEvent(event)
        if (typeof callId !== 'string' || !this.compressCallIdsToHide.has(callId)) return
@@ -304,6 +353,7 @@ index 1e3ba7e..ec76e69 100644
 -      // the forms line, writes committed between steps land in our volatile
 -      // refs with no event we receive — this re-read is what applies them.
 +      const session = payload.agent.session
++      env.calibration?.select(session, payload.modelSelection)
 +      // Rehydrate/validate before even checking autoNudge. A native ledger with
 +      // unverifiable provenance must fail before the host can send this turn.
 +      const prepared = await this.runOperation('compress', () => {
@@ -360,6 +410,7 @@ index 1e3ba7e..ec76e69 100644
 +              `billion-context-dsh: emergency nudge suppressed — per-turn budget of ${EMERGENCY_NUDGE_MAX_PER_TURN} spent (session ${payload.agent.session.id}); pressure is still above the emergency threshold`,
 +            )
 +          },
++          { window, selection: payload.modelSelection, pending: decision.messages },
 +        )
 +      })
 +      // null is the coordinator's closed-admission signal, or the kernel's
@@ -370,7 +421,7 @@ index 1e3ba7e..ec76e69 100644
      })
      // ── Context-overflow recovery (M5) ─────────────────────────────────
      // The seam rethrows a failed request unless a listener answers
-@@ -760,12 +901,13 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -760,12 +920,13 @@ export class AcpCompactionEngine extends CompactionEngine {
      })
      ctx.on('agent/request-error', async ({ agent, failure, signal }, next) => {
        if (failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE || signal.aborted) return next()
@@ -385,7 +436,7 @@ index 1e3ba7e..ec76e69 100644
        if (retries >= max) {
          this.ctx.logger.warn(
            `billion-context-dsh: context-overflow recovery budget spent (${max} retries) for session ${agent.session.id}; preserving the original request error`,
-@@ -786,7 +928,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -786,7 +947,7 @@ export class AcpCompactionEngine extends CompactionEngine {
              `billion-context-dsh: context-overflow compaction failed after durable surface progress: ${message}; retrying from the replacement surface`,
            )
            this.overflowRetries.set(agent, retries + 1)
@@ -394,7 +445,7 @@ index 1e3ba7e..ec76e69 100644
          }
          this.ctx.logger.warn(
            `billion-context-dsh: context-overflow compaction failed: ${message}; ${signal.aborted ? 'cancellation prevents retry' : 'preserving the original request error'}`,
-@@ -800,7 +942,9 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -800,7 +961,9 @@ export class AcpCompactionEngine extends CompactionEngine {
          )
        }
        this.overflowRetries.set(agent, retries + 1)
@@ -405,7 +456,7 @@ index 1e3ba7e..ec76e69 100644
      })
      // The load-bearing ACP guidance lives in the system prompt ONCE; nudges
      // stay short and advisory (model-driven: the model decides). The
-@@ -809,30 +953,46 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -809,30 +972,46 @@ export class AcpCompactionEngine extends CompactionEngine {
      // retry pattern as tools and commands: eager registration, then
      // re-attempt when the service appears via `internal/service`; guard so a
      // late callback never double-registers.
@@ -466,8 +517,17 @@ index 1e3ba7e..ec76e69 100644
 +  private runOperation<T>(kind: 'nudge' | 'overflow' | 'compress' | 'read' | 'settings' | 'prompt' | 'cleanup', fn: () => T | Promise<T>): Promise<T | null> | T | null {
 +    return this.runtime === undefined ? fn() : this.runtime.runOperation(kind, fn)
    }
- 
+
    /**
+@@ -970,7 +1149,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+     const state = this.store.stateFor(session)
+     const coreMessages = allLogMessages(session)
+     const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session))
+-    const tokenCount = resolveTokenCount(agent, surfaceMessages)
++    const tokenCount = readPressure(agent, surfaceMessages, this.env.calibration, routeFor(agent)).tokens
+     const window = await this.windowFor(agent, routeFor(agent))
+     const config = kernelConfigFor({ ...this.env, modelContextLimit: window.limit })
+     // processTurn assigns the mNNNNN ref map the kernel transaction needs
 diff --git a/src/settings.ts b/src/settings.ts
 index 35b406a..6483e93 100644
 --- a/src/settings.ts
@@ -482,40 +542,117 @@ index 35b406a..6483e93 100644
    autoModelContextLimit: markVolatile(z.boolean()),
    nudgeMinContextLimitPct: markVolatile(z.number().min(0).max(1)),
 diff --git a/src/tools.ts b/src/tools.ts
-index aa915b4..0645ca0 100644
+index aa915b4..999aa39 100644
 --- a/src/tools.ts
 +++ b/src/tools.ts
-@@ -48,7 +48,11 @@ import { DEFAULT_RESOLVED, type ResolvedPrompts } from './prompts.ts'
+@@ -16,7 +16,8 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
+ import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+ import type { AcpStateStore } from './state.ts'
+ import { kernelConfigFor, type KernelConfigInput } from './config.ts'
+-import { resolveTokenCount } from './nudge.ts'
++import { readPressure } from './nudge.ts'
++import { pressureLine, pressurePercentage, type PressureCalibration } from './pressure-calibration.ts'
+ import { routeFor, type AcpWindow } from './window.ts'
+ import {
+   AlreadyCompressedRangeError,
+@@ -48,7 +49,13 @@ import { DEFAULT_RESOLVED, type ResolvedPrompts } from './prompts.ts'
  import type { SettingsCommandSurface } from './settings.ts'
  import type { PresetName } from './presets.ts'
- 
+
 +import type { AcpRuntime } from './runtime.ts'
 +import { runRequiredOperation } from './runtime.ts'
 +
  export interface ToolEnvironment extends KernelConfigInput {
 +  readonly runtime?: AcpRuntime
++  readonly calibration?: PressureCalibration
++  readonly nudgeMessages?: { readonly normal?: string; readonly emergency?: string }
    readonly kernel: CompressionCore
    readonly store: AcpStateStore
    /** Display-only: the named preset that produced the nudge thresholds above, if any (`/acp-prune status` names it). Never read by the kernel path. */
-@@ -1202,7 +1206,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+@@ -573,7 +580,8 @@ async function handleCompress(env: ToolEnvironment, args: CompressArgs, exec: To
+   // nudge (projectedTokens → surfaceTokens → character heuristic).
+   const coreMessages = allLogMessages(session)
+   const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session))
+-  const tokenCount = resolveTokenCount(agent, surfaceMessages)
++  const reading = readPressure(agent, surfaceMessages, env.calibration)
++  const tokenCount = reading.tokens
+   const window = await resolveEffectiveWindow(env, agent)
+   const config = kernelConfigFor({ ...env, modelContextLimit: window.limit })
+
+@@ -1121,7 +1129,8 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
+   const toolNames = buildToolCallIndex(surface)
+   const coreMessages = allLogMessages(session)
+   const surfaceMessages = eventsToCoreMessages(surface, toolNames)
+-  const tokenCount = resolveTokenCount(agent, surfaceMessages)
++  const reading = readPressure(agent, surfaceMessages, env.calibration)
++  const tokenCount = reading.tokens
+   const window = await resolveEffectiveWindow(env, agent)
+   const config = kernelConfigFor({ ...env, modelContextLimit: window.limit })
+   // Run the same pipeline the context transform runs, so what acp_status
+@@ -1140,11 +1149,9 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
+   // pass through verbatim); the engine only appends the nudge decision line,
+   // the DSH Surface anchor, and — in drilldown mode — the mN-vs-seq note.
+   const report = buildStatusReport(turn.state, statusMessages, defaultCountTokens, args)
+-  const lines = [report]
+-  // Mirror upstream pi (`if (args.scope) return base`): a drilldown request
+-  // answers with the kernel report alone — the nudge decision line is an
+-  // overview concept. The Surface anchor stays in ALL modes: it is the model's
+-  // compressible-ref locator (design P2-1).
++  const lines = [pressureLine(reading, window), '', report]
++  // The nudge decision is an overview concept; occupancy and the surface
++  // locator stay in all modes, including drilldowns.
+   if (args.scope === undefined) {
+     const nudge = turn.nudge
+     if (nudge !== undefined) {
+@@ -1192,6 +1199,16 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
+   return { text: lines.join('\n') }
+ }
+
++function livePressure(env: ToolEnvironment, agent: Agent) {
++  return readPressure(agent, eventsToCoreMessages(surfaceEventsOf(agent.session)), env.calibration)
++}
++
++/** A feedback lookup must not turn a committed compression into a failed tool call. */
++function toolPressureLine(env: ToolEnvironment, agent: Agent, window: AcpWindow, label?: string): string {
++  try { return pressureLine(livePressure(env, agent), window, label) }
++  catch { return `${label ?? 'Estimated input occupancy'}: unknown.` }
++}
++
+ /** Build the four ACP model tools bound to one engine. */
+ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+   const prompts = env.prompts ?? DEFAULT_RESOLVED
+@@ -1202,7 +1219,14 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
        parameters: compressParameters,
        output: textOutput(),
        async execute(args, exec) {
 -        return handleCompress(env, args as CompressArgs, exec)
-+        return runRequiredOperation(env.runtime, 'compress', () => handleCompress(env, args as CompressArgs, exec))
++        return runRequiredOperation(env.runtime, 'compress', async () => {
++          const agent = requireAgent(exec)
++          const window = await resolveEffectiveWindow(env, agent)
++          const before = livePressure(env, agent)
++          const result = await handleCompress(env, args as CompressArgs, exec)
++          const after = toolPressureLine(env, agent, window, 'Estimated input occupancy after this call')
++          return { text: `${result.text}\n\n${after} Before this call: ${pressurePercentage(before, window)}.` }
++        })
        },
      }),
      defineTool({
-@@ -1211,7 +1215,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+@@ -1211,7 +1235,13 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
        parameters: decompressParameters,
        output: textOutput(),
        execute(args, exec) {
 -        return Promise.resolve(handleDecompress(env, args as DecompressArgs, exec))
-+        return runRequiredOperation(env.runtime, 'read', () => handleDecompress(env, args as DecompressArgs, exec))
++        return runRequiredOperation(env.runtime, 'read', async () => {
++          const agent = requireAgent(exec)
++          const window = await resolveEffectiveWindow(env, agent)
++          const result = handleDecompress(env, args as DecompressArgs, exec)
++          const before = toolPressureLine(env, agent, window, 'Estimated input occupancy before this recall output')
++          return { text: `${before}\n\n${result.text}` }
++        })
        },
      }),
      defineTool({
-@@ -1220,7 +1224,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+@@ -1220,7 +1250,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
        parameters: searchParameters,
        output: textOutput(),
        execute(args, exec) {
@@ -524,7 +661,7 @@ index aa915b4..0645ca0 100644
        },
      }),
      defineTool({
-@@ -1229,7 +1233,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+@@ -1229,7 +1259,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
        parameters: statusParameters,
        output: textOutput(),
        execute(args, exec) {
@@ -534,12 +671,41 @@ index aa915b4..0645ca0 100644
      }),
    ]
 diff --git a/src/commands.ts b/src/commands.ts
-index a92d03f..71e282a 100644
+index a92d03f..ed1dfdb 100644
 --- a/src/commands.ts
 +++ b/src/commands.ts
-@@ -229,14 +229,18 @@ function decompressText(_env: ToolEnvironment, agent: Agent, args: string[]): string {
+@@ -8,7 +8,8 @@
+ import type { CommandDefinition } from '@deepseek-ai/dsh-commands'
+ import type { Agent } from '@deepseek-ai/dsh-agent'
+ import { guardedRowsInSpan, liveCarrierRejectionNote, protectedRowRejectionNote, resolveEffectiveWindow, type ToolEnvironment } from './tools.ts'
+-import { resolveTokenCount } from './nudge.ts'
++import { readPressure } from './nudge.ts'
++import { pressureLine } from './pressure-calibration.ts'
+ import { kernelConfigFor } from './config.ts'
+ import { SettingsConflictError } from '@deepseek-ai/dsh-settings'
+ import {
+@@ -48,7 +49,8 @@ async function statusText(env: ToolEnvironment, agent: Agent): Promise<string> {
+   // nudge path); the measured token count stays a SURFACE measurement.
+   const coreMessages = allLogMessages(session)
+   const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session))
+-  const estimated = resolveTokenCount(agent, surfaceMessages)
++  const reading = readPressure(agent, surfaceMessages, env.calibration)
++  const estimated = reading.tokens
+   const window = await resolveEffectiveWindow(env, agent)
+   const limit = window.limit
+   // The window line reveals the output-reservation subtraction: the displayed
+@@ -61,7 +63,7 @@ async function statusText(env: ToolEnvironment, agent: Agent): Promise<string> {
+     `ACP status — session ${session.id}`,
+     `  blocks: ${ledger.length}`,
+     `  tokens compressed: ${totalTokens}`,
+-    `  estimated context: ${estimated} / ${limit} (${Math.round((estimated / limit) * 100)}%)`,
++    `  ${pressureLine(reading, window, 'estimated context')}`,
+     windowLine,
+   ]
+   // Name the active preset (if any) with the thresholds it resolved to: the whole
+@@ -229,14 +231,18 @@ function decompressText(_env: ToolEnvironment, agent: Agent, args: string[]): st
  }
- 
+
  /** Register the /acp-prune command (idempotent per engine). */
 +import { runRequiredOperation } from './runtime.ts'
 +
@@ -559,7 +725,7 @@ index a92d03f..71e282a 100644
        if (raw === '' || raw === 'status') {
          return { kind: 'success', text: await statusText(env, invocation.agent) }
        }
-@@ -250,6 +255,7 @@ export function acpCommand(env: ToolEnvironment): CommandDefinition {
+@@ -250,6 +256,7 @@ export function acpCommand(env: ToolEnvironment): CommandDefinition {
          return { kind: 'success', text: decompressText(env, invocation.agent, raw.slice('decompress'.length).trim().split(/\s+/)) }
        }
        return { kind: 'error', text: `unknown /acp-prune subcommand "${raw.split(/\s+/)[0]}" — use status | compress | decompress | config` }
@@ -567,7 +733,7 @@ index a92d03f..71e282a 100644
      },
    }
  }
-@@ -297,7 +303,7 @@ function configListText(surface: SettingsCommandSurface | undefined): string {
+@@ -297,7 +304,7 @@ function configListText(surface: SettingsCommandSurface | undefined): string {
      const source = key in userSection ? 'user' : key in baseSection ? 'base' : 'default'
      lines.push(`  ${key.padEnd(27)} ${formatSettingsValue(key, snapshot[key]).padEnd(12)} ${source}`)
    }
@@ -576,7 +742,7 @@ index a92d03f..71e282a 100644
    lines.push('  coreOverrides (composition layer) merge LAST and beat these values on same-name keys')
    lines.push('  /acp-prune config reset <key> returns the key to the composition row / engine default')
    return lines.join('\n')
-@@ -333,9 +339,9 @@ async function configSetText(surface: SettingsCommandSurface | undefined, key: s
+@@ -333,9 +340,9 @@ async function configSetText(surface: SettingsCommandSurface | undefined, key: s
      return settingsWriteFailure(error)
    }
    const windowNote = key === 'modelContextLimit' || key === 'autoModelContextLimit'
@@ -586,7 +752,7 @@ index a92d03f..71e282a 100644
 -  return `✓ ${key} = ${String(parsed.value)} — applied to running sessions${windowNote}`
 +  return `✓ ${key} = ${String(parsed.value)} — saved to shared settings; it may still be applying${windowNote}`
  }
- 
+
  async function configResetText(surface: SettingsCommandSurface | undefined, target: string): Promise<string> {
 diff --git a/src/region.ts b/src/region.ts
 index 51a7030..a5eb2c2 100644
@@ -594,7 +760,7 @@ index 51a7030..a5eb2c2 100644
 +++ b/src/region.ts
 @@ -12,6 +12,7 @@
   */
- 
+
  import { randomUUID } from 'node:crypto'
 +import { surfaceSeqBounds } from './runtime.ts'
  import type { Session, SessionEvent, SessionEventMap } from '@deepseek-ai/dsh-session'
@@ -635,14 +801,14 @@ index 51a7030..a5eb2c2 100644
 +  const bounds = surfaceSeqBounds(nodes)!
 +  return `${nodes.length} nodes, seqs ${bounds.start}..${bounds.end}`
  }
- 
+
  /** One block as seen by the tier machinery: durable id ↔ kernel ref (`bN`). */
 diff --git a/src/state.ts b/src/state.ts
 index 1b8f405..e26fffc 100644
 --- a/src/state.ts
 +++ b/src/state.ts
 @@ -19,6 +19,7 @@
- 
+
  import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
  import { createInitialState, type CompressionBlock, type CompressionState } from 'acp-kernel'
 +import { validateRecognizedAcpLedgerEntry } from './runtime.ts'
@@ -652,7 +818,7 @@ index 1b8f405..e26fffc 100644
 @@ -108,6 +109,12 @@ function nextRunIdAfter(blocks: readonly CompressionBlock[]): number {
    return max + 1
  }
- 
+
 +interface ReplayValidationCursor {
 +  length: number
 +  compactionIds: Set<string>
@@ -667,7 +833,7 @@ index 1b8f405..e26fffc 100644
     */
    private readonly states: LruMap<string, CompressionState>
 +  private readonly replayValidation: LruMap<string, ReplayValidationCursor>
- 
+
    constructor(limit: number = DEFAULT_SESSION_CACHE_LIMIT) {
      this.states = new LruMap(limit)
 +    this.replayValidation = new LruMap(limit)
@@ -687,7 +853,7 @@ index 1b8f405..e26fffc 100644
 +    cursor.length = events.length
 +    this.replayValidation.set(id, cursor)
    }
- 
+
    /** Kernel state for one session, initialised on first access. */
    stateFor(session: Session): CompressionState {
 +    this.validateSession(session)
@@ -695,7 +861,7 @@ index 1b8f405..e26fffc 100644
      const existing = this.states.get(id)
      if (existing !== undefined) return existing
 @@ -147,5 +172,6 @@ export class AcpStateStore {
- 
+
    delete(session: Session): void {
      this.states.delete(session.id)
 +    this.replayValidation.delete(session.id)
@@ -825,4 +991,351 @@ index 0000000..4284211
 +  const result = runtime === undefined ? await fn() : await runtime.runOperation(kind, fn);
 +  if (result === null) throw new Error(`ACP ${kind} operation is unavailable (generation is not accepting work)`);
 +  return result;
++}
+diff --git a/src/config.ts b/src/config.ts
+index ee0177a..a6e0c64 100644
+--- a/src/config.ts
++++ b/src/config.ts
+@@ -25,6 +25,8 @@ export interface KernelConfigInput {
+   readonly nudgeMaxContextLimitPct?: number
+   /** Emergency nudge threshold (bypasses per-turn dedup; capped at 3 injections per user turn — issue #108). Kernel default: 0.95. */
+   readonly nudgeEmergencyThresholdPct?: number
++  /** Override only the normal growth gate, not the tier's pending-mass threshold. */
++  readonly nudgeGrowthIntervalTokens?: number
+   /** Any other acp-kernel Config override (the billion-context-pi escape hatch). */
+   readonly coreOverrides?: Partial<Config>
+ }
+@@ -40,6 +42,10 @@ export function kernelConfigFor(input: KernelConfigInput): Config {
+   if (input.nudgeMaxContextLimitPct !== undefined) nudgePatch.maxContextLimitPct = input.nudgeMaxContextLimitPct
+   if (input.nudgeEmergencyThresholdPct !== undefined) nudgePatch.emergencyThresholdPct = input.nudgeEmergencyThresholdPct
+
++  if (input.nudgeGrowthIntervalTokens !== undefined) {
++    nudgePatch.minGrowthFloor = input.nudgeGrowthIntervalTokens
++    nudgePatch.minGrowthRatio = 0
++  }
+   const overrides: Partial<Config> = { ...input.coreOverrides }
+   if (Object.keys(nudgePatch).length > 0 || input.coreOverrides?.nudge) {
+     // The engine always ships explicit pct defaults (0.70/0.85, see
+diff --git a/src/nudge.ts b/src/nudge.ts
+index 4fc05b5..17e67b6 100644
+--- a/src/nudge.ts
++++ b/src/nudge.ts
+@@ -20,6 +20,8 @@ import {
+   type NudgeDecision,
+ } from 'acp-kernel'
+ import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
++import { pressureLine, type PressureCalibration, type PressureReading } from './pressure-calibration.ts'
++import { liveRoute, selectedRoute, type AcpWindow } from './window.ts'
+ import type { Agent } from '@deepseek-ai/dsh-agent'
+ import { AcpStateStore } from './state.ts'
+ import { allLogMessages, eventsToCoreMessages, isCheckpointNode, surfaceEventsOf } from './messages.ts'
+@@ -63,6 +65,8 @@ export interface NudgeEnvironment extends KernelConfigInput {
+   readonly store: AcpStateStore
+   /** Resolved prompt templates (optional: falls back to DEFAULT_RESOLVED). */
+   readonly prompts?: ResolvedPrompts
++  readonly calibration?: PressureCalibration
++  readonly nudgeMessages?: { readonly normal?: string; readonly emergency?: string }
+ }
+
+ export interface NudgeOutcome {
+@@ -83,23 +87,35 @@ export interface NudgeOutcome {
+  * 3. `defaultCountTokens` character heuristic — last resort for tests and
+  *    minimal hosts that lack the token-meter service.
+  */
+-export function resolveTokenCount(agent: Agent, coreMessages: CoreMessage[]): number {
+-  // 1. Prefer sessionProjections.contextPressure.projectedTokens (matches UI).
+-  const projections = agent.ctx?.get?.('sessionProjections') as
+-    | { snapshot?: (session: unknown) => { values?: { contextPressure?: { projectedTokens?: number } } } }
+-    | undefined
+-  const projected = projections?.snapshot?.(agent.session)?.values?.contextPressure?.projectedTokens
+-  if (typeof projected === 'number' && projected > 0) return projected
+-
+-  // 2. Fallback to tokenMeter surfaceTokens (heuristic, no fixed overhead).
+-  const meter = agent.ctx?.get?.('tokenMeter') as
+-    | { measure?: (session: unknown) => { surfaceTokens?: number } }
+-    | undefined
+-  const surface = meter?.measure?.(agent.session)?.surfaceTokens
+-  if (typeof surface === 'number' && surface > 0) return surface
++export function readPressure(
++  agent: Agent, coreMessages: CoreMessage[], calibration?: PressureCalibration,
++  selection = selectedRoute(agent), extra: readonly UserMessage[] = [],
++): PressureReading {
++  const calibrated = calibration?.read(agent, selection ?? undefined, extra)
++  if (calibrated !== undefined) return calibrated
++  const route = liveRoute(agent)
++  const routeChanged = selection !== null && (route?.provider !== selection.provider || route?.model !== selection.model)
++  const extraTokens = extra.reduce((sum, message) => sum + message.content.reduce((n, block) =>
++    n + (block.type === 'text' ? defaultCountTokens(block.text) + 4 : 0), 4), 0)
++  try {
++    const projections = agent.ctx?.get?.('sessionProjections') as
++      | { snapshot?: (session: unknown) => { values?: { contextPressure?: { projectedTokens?: number } } } }
++      | undefined
++    const projected = !routeChanged ? projections?.snapshot?.(agent.session)?.values?.contextPressure?.projectedTokens : undefined
++    if (typeof projected === 'number' && Number.isFinite(projected) && projected > 0) return { tokens: projected + extraTokens, source: 'host projection' }
++  } catch { /* A stopped or unavailable projection is not a measurement. */ }
++  try {
++    const meter = agent.ctx?.get?.('tokenMeter') as
++      | { measure?: (session: unknown) => { surfaceTokens?: number } }
++      | undefined
++    const surface = meter?.measure?.(agent.session)?.surfaceTokens
++    if (typeof surface === 'number' && Number.isFinite(surface) && surface > 0) return { tokens: surface + extraTokens, source: 'local estimate' }
++  } catch { /* A cold or incomplete surface may not be measurable yet. */ }
++  return { tokens: extraTokens + coreMessages.reduce((sum, message) => sum + defaultCountTokens(message.text ?? ''), 0), source: 'local estimate' }
++}
+
+-  // 3. Last resort: character heuristic.
+-  return coreMessages.reduce((sum, message) => sum + defaultCountTokens(message.text ?? ''), 0)
++export function resolveTokenCount(agent: Agent, coreMessages: CoreMessage[]): number {
++  return readPressure(agent, coreMessages).tokens
+ }
+
+ /**
+@@ -191,17 +207,6 @@ export function rangeTable(
+   ].join('\n')
+ }
+
+-/**
+- * The token count driving pressure decisions. Prefer `resolveTokenCount` which
+- * uses `sessionProjections.contextPressure.projectedTokens` (matches the UI's
+- * context-occupancy display, including fixed overhead). Falls back to
+- * `tokenMeter.measure(session).surfaceTokens`, then `defaultCountTokens`
+- * character heuristic for tests and minimal hosts.
+- */
+-function measuredTokenCount(agent: Agent, coreMessages: CoreMessage[]): number {
+-  return resolveTokenCount(agent, coreMessages)
+-}
+-
+ /**
+  * Compute a SURFACE-ONLY context breakdown for display, aligned with
+  * `acp_status` (kernel `buildStatusReport`/`renderOverview`).
+@@ -284,6 +289,7 @@ export function buildNudge(
+   lastNudgeTurn: Map<string, number>,
+   emergencyNudges: Map<string, { turn: number; count: number }>,
+   onEmergencyCapHit?: () => void,
++  context?: { window: AcpWindow; selection?: { provider: string; model: string }; pending?: readonly UserMessage[] },
+ ): NudgeOutcome | null {
+   const session = agent.session
+   const state = env.store.stateFor(session)
+@@ -292,7 +298,8 @@ export function buildNudge(
+   const coreMessages = allLogMessages(session)
+   const surfaceEvents = surfaceEventsOf(session)
+   const surfaceMessages = eventsToCoreMessages(surfaceEvents)
+-  const tokenCount = measuredTokenCount(agent, surfaceMessages)
++  const reading = readPressure(agent, surfaceMessages, env.calibration, context?.selection, context?.pending)
++  const tokenCount = reading.tokens
+   const config = kernelConfigFor(env)
+   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount })
+   env.store.set(session, turn.state)
+@@ -349,8 +356,13 @@ export function buildNudge(
+     env.prompts,
+     mediaPriceOf,
+   )
++  const wording = emergency ? env.nudgeMessages?.emergency : env.nudgeMessages?.normal
++  const recommendation = wording ?? (emergency
++    ? 'Compress now if safe ranges are available. Strongly prefer a few large, already-consumed ranges in one batch so the estimated occupied context drops substantially and leaves headroom. Keep material still needed verbatim; if no large safe ranges remain, do not force a low-yield fold.'
++    : 'Strongly prefer a few large, already-consumed ranges in one batch. Aim for a substantial drop in estimated occupied context and leave headroom for the next work; do not stop at a token-sized cleanup if larger safe ranges are available. Keep material still needed verbatim.')
++  const feedback = pressureLine(reading, context?.window ?? { source: 'explicit', limit: env.modelContextLimit })
+   const message = createUserMessage({
+-    content: [{ type: 'text', text }],
++    content: [{ type: 'text', text: `${text}\n\n${feedback}\n${recommendation}` }],
+     // V4 producer kind (issue #163): DSH ≥0.1.7's V4 admission rejects the
+     // legacy wrapper shape `{ kind: 'plugin', plugin: … }` outright (a wedged
+     // batch fails the NEXT turn with "format v4 message requires a
+diff --git a/src/pressure-calibration.ts b/src/pressure-calibration.ts
+new file mode 100644
+index 0000000..f7098c2
+--- /dev/null
++++ b/src/pressure-calibration.ts
+@@ -0,0 +1,192 @@
++import { isDeepStrictEqual } from 'node:util'
++import { defaultCountTokens } from 'acp-kernel'
++import type { Agent, AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
++import type { Message, TokenUsage } from '@deepseek-ai/dsh-llm'
++import { eventAtOf } from './session-events.ts'
++import { liveRoute, selectedRoute, type AcpWindow } from './window.ts'
++
++export interface PressureReading {
++  readonly tokens: number
++  readonly source: 'calibrated' | 'host projection' | 'local estimate'
++  readonly lastInput?: number
++}
++
++type Route = { provider: string; model: string }
++type Stamp = { route: Route; header: unknown; surface: number }
++type Pending = Stamp & { attemptId: AssistantStreamFrame['attemptId']; turn: number; step: number }
++type Anchor = Stamp & { input: number; ratio?: number; trainingSurface: number; trainingInput: number }
++const matches = (a: Route | null | undefined, b: Route | null | undefined): boolean =>
++  a != null && b != null && a.provider === b.provider && a.model === b.model
++const sameHeader = (a: unknown, b: unknown): boolean => a === b || isDeepStrictEqual(a, b)
++const validCount = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0
++
++export function billedInput(usage: TokenUsage | undefined): number | undefined {
++  if (usage === undefined || !validCount(usage.inputTokens)) return undefined
++  const read = usage.cacheReadTokens ?? 0
++  const write = usage.cacheWriteTokens ?? 0
++  if (!validCount(read) || !validCount(write)) return undefined
++  const sum = usage.inputTokens + read + write
++  return validCount(sum) && sum > 0 ? sum : undefined
++}
++
++// Fit the slope between paired requests, not input/surface (which would put
++// fixed request overhead into the slope). Accumulate small shifts before fitting.
++export function nextPressureAnchor(previous: Anchor | undefined, stamp: Stamp, input: number): Anchor | undefined {
++  const seed = { ...stamp, input, trainingSurface: stamp.surface, trainingInput: input }
++  if (!previous || !matches(previous.route, stamp.route) || !sameHeader(previous.header, stamp.header)) return seed
++  const delta = stamp.surface - previous.trainingSurface
++  const predicted = previous.input + (previous.ratio ?? 1) * (stamp.surface - previous.surface)
++  if (predicted > 2000 && (input < predicted / 4 || input > predicted * 4)) return undefined
++  if (Math.abs(delta) < 512) return { ...previous, ...stamp, input }
++  const point = (input - previous.trainingInput) / delta
++  // A poorly conditioned slope is not evidence about the tokenizer. Keep the
++  // last usable slope, but anchor to the latest sane settled request.
++  if (!Number.isFinite(point) || point < 0.25 || point > 4) {
++    return { ...seed, ratio: previous.ratio }
++  }
++  return { ...seed, ratio: previous.ratio === undefined ? point : 0.7 * previous.ratio + 0.3 * point }
++}
++
++export function calibratedTokens(anchor: Anchor, surface: number): number | undefined {
++  if (anchor.ratio === undefined) return undefined
++  const value = Math.round(anchor.input + anchor.ratio * (surface - anchor.surface))
++  // Very large composition changes can make the local line invalid. Do not
++  // publish a false zero or feed it to the pressure gate.
++  return validCount(value) && value > 0 ? value : undefined
++}
++
++/** Optional, in-memory measurement. Never modifies requests or durable prices. */
++export class PressureCalibration {
++  private readonly pending = new WeakMap<Agent, Pending>()
++  private readonly anchors = new WeakMap<Agent, Anchor>()
++  private readonly owners = new WeakMap<Agent['session'], Agent>()
++  private readonly prices = new WeakMap<Message, number | null>()
++
++  private clear(agent: Agent): void {
++    this.pending.delete(agent)
++    this.anchors.delete(agent)
++  }
++
++  // Invalidate at selection time, before request/context catches up. This also
++  // handles A → B → A without a request (or a pressure read) in between.
++  select(session: Agent['session'], route: Route): void {
++    const owner = this.owners.get(session)
++    if (!owner) return
++    const pending = this.pending.get(owner)
++    const anchor = this.anchors.get(owner)
++    if ((pending && !matches(pending.route, route)) || (anchor && !matches(anchor.route, route))) this.clear(owner)
++  }
++
++  private price(message: Message): number | null {
++    const cached = this.prices.get(message)
++    if (cached !== undefined) return cached
++    let total = 4
++    for (const block of message.content) {
++      if (block.type === 'image' || block.type === 'file') {
++        this.prices.set(message, null)
++        return null
++      }
++      let text: string
++      if (block.type === 'text' || block.type === 'reasoning') text = block.text
++      else if (block.type === 'tool-call') text = `${block.name}\n${block.arguments}`
++      else text = JSON.stringify(block)
++      total += 4 + defaultCountTokens(text)
++    }
++    this.prices.set(message, total)
++    return total
++  }
++
++  private surface(agent: Agent, extra: readonly Message[] = []): number | undefined {
++    let total = 0
++    for (const list of [agent.session.deriveMessages(), extra]) {
++      for (const message of list) {
++        const price = this.price(message)
++        if (price === null) return undefined
++        total += price
++      }
++    }
++    return total
++  }
++
++  observe(agent: Agent, frame: AssistantStreamFrame): void {
++    if (frame.type === 'chunk') return
++    try {
++      if (frame.type === 'start') {
++        const owner = this.owners.get(agent.session)
++        if (owner && owner !== agent) this.clear(owner)
++        this.owners.set(agent.session, agent)
++        this.pending.delete(agent)
++        const route = liveRoute(agent)
++        const selected = selectedRoute(agent)
++        if (!route || (selected && !matches(selected, route))) {
++          this.clear(agent)
++          return
++        }
++        const header = agent.session.requestHeader()
++        const prev = this.anchors.get(agent)
++        if (prev && (!matches(prev.route, route) || !sameHeader(prev.header, header))) this.anchors.delete(agent)
++        const surface = this.surface(agent)
++        if (header && surface !== undefined) {
++          this.pending.set(agent, { route, header, surface, attemptId: frame.attemptId, turn: frame.turn, step: frame.step })
++        } else {
++          this.anchors.delete(agent)
++        }
++        return
++      }
++      const start = this.pending.get(agent)
++      if (!start || start.attemptId !== frame.attemptId) return
++      this.pending.delete(agent)
++      if (frame.outcome.kind !== 'committed' || frame.outcome.eventType !== 'assistant/message') {
++        this.anchors.delete(agent)
++        return
++      }
++      const event = eventAtOf(agent.session, frame.outcome.seq)
++      const selected = selectedRoute(agent)
++      if (event?.type !== 'assistant/message' || event.data.interrupted
++        || event.data.turn !== start.turn || event.data.step !== start.step
++        || !matches(event.data.message.source, start.route)
++        || (selected && !matches(selected, start.route))
++        || !matches(liveRoute(agent), start.route) || agent.session.requestHeader() !== start.header) {
++        this.anchors.delete(agent)
++        return
++      }
++      const input = billedInput(event.data.usage)
++      const anchor = input === undefined ? undefined : nextPressureAnchor(this.anchors.get(agent), start, input)
++      if (anchor) this.anchors.set(agent, anchor)
++      else this.anchors.delete(agent)
++    } catch {
++      // Missing/changed host seam must never interrupt a model request.
++      this.clear(agent)
++    }
++  }
++
++  read(agent: Agent, selection?: Route, extra: readonly Message[] = []): PressureReading | undefined {
++    try {
++      const selected = selectedRoute(agent)
++      if (selected) this.select(agent.session, selected)
++      const anchor = this.anchors.get(agent)
++      const live = liveRoute(agent)
++      const route = selection ?? selected ?? live
++      if (!anchor || !matches(anchor.route, route) || !matches(anchor.route, live)
++        || !sameHeader(agent.session.requestHeader(), anchor.header)) return undefined
++      if (anchor.ratio === undefined) return undefined
++      const surface = this.surface(agent, extra)
++      const tokens = surface === undefined ? undefined : calibratedTokens(anchor, surface)
++      return tokens === undefined ? undefined : { tokens, source: 'calibrated', lastInput: anchor.input }
++    } catch {
++      return undefined
++    }
++  }
++}
++
++export function pressurePercentage(reading: PressureReading, window: AcpWindow): string {
++  if (window.source === 'default' || !Number.isFinite(window.limit) || window.limit <= 0) return 'unknown'
++  return `${Math.round(100 * reading.tokens / window.limit)}%`
++}
++
++export function pressureLine(reading: PressureReading, window: AcpWindow, label = 'Estimated input occupancy'): string {
++  const pct = pressurePercentage(reading, window)
++  const budget = pct === 'unknown' ? `input budget unknown` : `${window.limit.toLocaleString('en-US')} tokens available (${pct})`
++  const sample = reading.lastInput === undefined ? '' : `; last settled input ${reading.lastInput.toLocaleString('en-US')} tokens`
++  return `${label}: ${reading.tokens.toLocaleString('en-US')} / ${budget} [${reading.source}]${sample}.`
 +}

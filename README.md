@@ -1,10 +1,10 @@
 # 上下文监控 / DSH context monitor
 
-**`dsh-context-monitor` v0.3.4** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
+**`dsh-context-monitor` v0.4.0** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
 
 ## DSH 版本兼容性
 
-v0.3.4 的唯一实机运行时保证基线仍是 **DSH 0.2.2-rc.5** 的 Desktop/Web 预设。版本围栏覆盖 `0.2.2-*`、`0.2.3-*` 与 `0.3.0-*` 三条已发布预发布线（含 alpha 与 rc）。这只是**允许安装尝试**的范围：除 rc.5 外，0.2.2 与 0.2.3 各版本只做过发布包源码与依赖清单的静态核对，**未逐版本启动宿主实测，不代表已可用**；`0.3.0-rc.1` 额外通过了隔离假 provider 宿主的自动化冒烟，但**未在任何 DSH 0.3.0-* Desktop 实测，桌面实机视觉与浏览器验收仍只在 0.2.2-rc.5 完成**。详见[兼容性与静态审查记录](docs/COMPATIBILITY.md)。
+v0.4.0 **不改变宿主版本围栏**，仍覆盖 `0.2.2-*`、`0.2.3-*` 与 `0.3.0-*`。`0.2.2-rc.5` 是既有运行验证基线，`0.3.0-rc.1` 通过隔离假 provider 冒烟；本版还在 `0.3.0-rc.4` Desktop 上试用了趋势图界面。安装范围不等于每个版本均已运行验证。详见[兼容性与静态审查记录](docs/COMPATIBILITY.md)。
 
 ## 用法与功能
 
@@ -23,7 +23,7 @@ v0.3.4 的唯一实机运行时保证基线仍是 **DSH 0.2.2-rc.5** 的 Desktop
 
 - 概览：宿主累计输入、缓存读取和输出，监控投影记录的 usage 样本数。
 - 水位：DSH `contextPressure.projectedTokens` 本地投影估算、窗口容量、最近已结算请求的真实 usage 输入。
-- 趋势：总输入蓝线、缓存读取半透明蓝色面积、已提交的原生压缩检查点标记、缓存读取 token 比例；**默认最近 600 个样本**，也可选最近 60 / 180 个样本。
+- 趋势：总输入蓝线、缓存读取半透明蓝色面积、已提交的原生压缩检查点标记、缓存读取 token 比例。两图共用同一区间，**默认最近 600 条样本**；可缩小到看完整历史，也可拖动到最早的样本。标题显示当前窗口样本数，悬停可看对应消息的 seq、时间和用量；「重置视图」回到最近 600 条。
 - 压缩结构：按「当前保留 → 已被替换」分组、组内按块序号倒序排列的卡片；每张卡显示层级、源范围、节点数、替换规模、状态，以及该块吸收了多少来源。默认全部块都在列表中。
 - 来源与层级：点击卡片的「查看蒸馏来源」打开浮窗，逐行列出该块蒸馏吸收的块；保留中的排在前面，其次按块序号倒序。被替换的 T2 在自己的行上仍有入口，可继续下钻，标题栏的「返回」逐级退回。
 - 摘要阅读：点击卡片主题／指标区域，或点击「来源与层级」中的任意一行，可以展开该块的摘要正文（每块最多 4000 字符）。
@@ -58,9 +58,9 @@ cache-read share = cacheReadTokens / prompt input
 
 ## 数据与上限
 
-Host 通过 `ctx.sessionProjections.register()` 注册 `localContextMonitor`，使用纯同步 fold，JSON state、状态版本 2、Zod 严格 schema、`summary: false`（不增加会话列表摘要流量）。状态版本从 1 升到 2 是因为新增了 `summaryText` 字段；旧缓存检查点会被丢弃并按日志重放一次。Client 在 `conversation.view` session slot 使用 `props.useProjection`，不重复扫描会话正文或轮询事件。
+Host 通过 `ctx.sessionProjections.register()` 注册 `localContextMonitor`，使用纯同步 fold、JSON state、严格 Zod schema、`summary: false`（不增加会话列表摘要流量）。状态版本 3 会废弃只保留最后 600 条样本的旧投影缓存，从原始日志重放完整历史；不改写会话日志。Client 在 `conversation.view` session slot 使用 `props.useProjection`，不重复扫描会话正文或轮询事件。
 
-每会话最多保留 **600 个样本、400 个摘要记录**；每个摘要正文最多保留 **4000 字符**，超出部分不进入投影。超过后页面明确提示不完整；全部事件仍在原始日志，重放结果有相同上限。不会把未知元数据或缺少精确 sourceEventSeqs 的表层关系猜成确定结果。
+趋势保留会话日志中所有符合条件的 usage 样本；只传用量与请求元数据，不传请求正文。打开的会话投影随样本数增长。压缩摘要仍最多保留 **400 个记录**、每个正文 **4000 字符**，超过时页面提示记录不完整。不会把未知元数据或缺少精确 sourceEventSeqs 的表层关系猜成确定结果。
 
 后端状态读取当前会话实际挂载的压缩服务，不从全局开关或历史压缩块推断。检测到后端时状态为绿色；无法确认、未加载或切换中时为灰色。打开监控页、后端变化或点击「重新检测」时更新。
 
@@ -83,6 +83,11 @@ npm run check
 实现和测试范围见 [验证记录](docs/VERIFICATION.md)。隔离假 provider 抓取验证了普通 fork 与重启后的首个请求使用压缩表层；这不等于真实 provider 的费用验证。监控面板中的块数不能证明出站行为，本插件也不是旧代理迁移器。
 
 ## 更新日志
+
+### v0.4.0
+- **趋势图可浏览完整历史**：默认最近 600 条，支持同步缩放、平移和重置。悬停显示日志 seq、时间、用量和模型路由。Tab 聚焦时显示主题强调色外框，鼠标或触控操作时隐藏外框。
+- **ACP 占用估算用结算数据校准**：校准值同时参与提醒决策，切换模型或提供商时重置。提醒和模型工具回执显示估算输入占用；压缩回执可对比压缩前后水位。
+- **高级设置**：可调整普通提醒的增长间隔，以及普通和紧急提醒文案。默认提醒建议少步大块，让压缩后占用显著下降。
 
 ### v0.3.4
 - **兼容范围加入 `0.3.0-*` 线**：围栏与全部 `@deepseek-ai/dsh-*` peer 增加第三段 `>=0.3.0-0 <0.3.1-0`（semver 预发布规则要求逐线分段）。`0.3.0-rc.1` 通过了隔离假 provider 宿主的全部冒烟（五预设热切换、普通 fork 首请求压缩、T2/T3、溢出重试、非法 ledger 拒绝、JSONL 冷重启）；`0.3.0-alpha.1` 仍为静态审查。

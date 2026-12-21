@@ -19,25 +19,27 @@ window.__ModuleLoader__.load({
       trend: '上下文水位变化', cacheTrend: '缓存读取比例变化', sampleNote: '按请求结算样本排列；只包含有显式 usage 的 assistant/message，不包含仅失败 attempt 的 usage。红色虚线为已替换的原生压缩检查点。',
       inputLegend: '总输入', cacheLegend: '其中缓存读取', capLegend: '当前窗口（仅参考）', foldLegend: '压缩检查点',
       noSamples: '尚无已完成请求的 usage 样本。开始对话后自动更新，不需要为监控额外调用模型。',
-      range: '显示范围', recent60: '最近 60 个样本', recent180: '最近 180 个样本', recent600: '最近 600 个样本',
+      noCacheData: '当前窗口暂无 cache 命中数据。',
+      viewportHint: '滚轮或双指捏合缩放（以指针位置为中心），按住拖动平移；拖到最右侧恢复跟随最新样本。键盘：方向键平移，＋/− 缩放。默认显示近 600 条样本。',
+      resetView: '重置视图', windowCount: '当前窗口：', samplesUnit: '条样本',
       ratioNote: '缓存读取 /（未缓存输入 + 缓存读取 + 缓存写入）。这是 token 比例，不是请求命中率、费用节省或 KV 缓存驻留率；未上报缓存字段的样本留空。',
       structure: '压缩结构', records: '摘要记录', resident: '当前保留', folded: '已被替换', uncommitted: '未见检查点', unknownStatus: '表层状态未知',
       noBlocks: '本会话没有原生压缩摘要记录。旧 bili 的代理数据库不会自动导入。', search: '筛选主题或块引用', all: '所有层级', generic: '通用 / 未知层级',
       block: '块 / 主题', tier: '层级', span: '源范围', size: '替换规模 → 摘要估算', parents: '来源块', showParents:'展开全部来源', hideParents:'收起', openLineage:'查看蒸馏来源', lineageTitle:'来源与层级', lineageNote:'此块蒸馏吸收了下列块。保留中的排在前面，其次按块序号排序；被替换的块仍可从会话日志恢复。', closeDialog:'关闭', backDialog:'返回', summaryTitle:'摘要正文', noSummaryBody:'此块没有可显示的摘要正文。', summaryTruncated:'摘要较长，仅显示开头部分；完整内容仍在会话日志中。', footResident:'已在表层生效', footFolded:'已并入更上层的摘要', footUncommitted:'未观察到检查点', footUnknown:'表层状态未知', state: '状态', time: '时间', noTopic:'无主题',
       sizeNote: '原文规模为日志 shadowedTokenCount（宿主/插件计价）；摘要按文本字符 ÷ 4 粗估，非 provider 实测。分层折叠会重复涉及旧块，禁止把各行相加当“累计节省”。摘要正文只在本页按需展开，每块最多保留 4000 字符，完整内容仍在会话日志；主题与摘要都可能包含会话信息，分享截图前请先脱敏。',
-      unknownLedger: '检测到不支持的 ACP 元数据版本，已退回通用摘要记录。', partial: '历史展示有上限：最多 600 个 usage 样本、400 个摘要记录；计数与表层状态可能仅覆盖保留记录。',
+      unknownLedger: '检测到不支持的 ACP 元数据版本，已退回通用摘要记录。', partial: '摘要记录展示有上限：最多保留 400 个，更早的记录不再展示；usage 样本完整保留。计数与表层状态可能仅覆盖保留记录。',
       more: '显示更多记录', emptyFilter: '没有匹配的压缩记录。', genericBlock: '原生摘要', transactionOpen: '事务未闭合', transactionError: '事务记录有错误',
       method: '指标口径与安全边界', methodText:'只读回放会话投影，并检测当前会话后端；监控页不会发起模型请求、改变提示词或读取旧代理数据库。无法确认后端时仍保留通用指标。',
       trendData: '查看近期请求数据', seq: '日志 seq', input: '总输入', cache: '缓存读', sampleHit: '缓存读比例', route: '路线',
       readonly: '只读', pending: '请求进行中时显示上一结算样本', historical: '包含继承的历史事件，不是当前子会话的独立账单',
-      settingsTitle:'上下文监控',acpWarning:'不建议同时启用其他上下文压缩插件，以免发生冲突。',acpConflict:'检测到其他压缩后端。请先在插件管理器中停用冲突插件。',acpUnmanaged:'有未接入内置 ACP 的预设或旧会话修订；未切换后端。',acpActivationFailed:'后端切换失败，请检查有效的 profile 与预设配置。',acpInvalidAdvanced:'高级 ACP 配置无效，保留上一套有效设置。',acpAdvancedWarning:'不理解这些选项时请保留默认值。',acpApplied:'设置已应用。',acpSuperseded:'此设置已被另一次修改取代。',acpSavedBlocked:'设置已保存，但内置 ACP 未能按请求启用。', settingsDescription:'配置本机 DSH 的 ACP 行为；保存的是 Host 设置草稿，不会执行 JavaScript。', acpLoading:'正在读取 ACP 设置…', acpUnavailable:'Host 尚未提供 context-monitor-acp 设置或当前连接不可写。', acpEnabled:'启用 ACP', acpAutoNudge:'自动提醒', acpAutoTools:'自动工具', acpAutoCommand:'自动命令', acpAutoModel:'自动模型上下文上限', acpLimit:'模型上下文上限（留空表示不提交字段）', acpRetries:'溢出重试次数', acpThresholds:'Nudge 阈值（最小 / 最大 / 紧急）', acpPreset:'预设', acpCustom:'自定义',preserveHelp:'尽量保留上下文，接近上限才提醒。',relaxedHelp:'轻度压缩，比 preserve 稍早提醒。',balancedHelp:'默认平衡，与原插件的开箱阈值一致。',efficientHelp:'更勤修剪，减少 token 占用。',aggressiveHelp:'更早、更频繁地压缩。', acpApply:'应用', acpDiscard:'撤销草稿', acpDirty:'有未应用草稿', acpSaved:'设置已写入；正在等待 Host 生效状态。', acpSaveFailed:'应用失败或版本冲突；草稿已保留，请核对后重试。', acpStatusUnavailable:'运行状态不可用；不代表应用成功。', acpEffective:'有效', acpBlocked:'被阻止', acpPending:'切换中 / 等待 Host', acpPhase:'Host 阶段', acpReason:'原因', acpAdvanced:'高级选项',acpResetAdvanced:'恢复高级默认值', acpCoreOverrides:'coreOverrides JSON', acpPrompts:'prompts JSON', acpInvalidJson:'JSON 格式无效。', acpInvalidNumber:'数值无效。', acpStatus:'状态',acpStatusUsage:'查看压缩块和当前占用，无需参数',acpCompressUsage:'压缩范围：起始 seq、结束 seq、摘要',acpDecompressUsage:'读取压缩块：块 ID [偏移] [条数]', acpCompress:'压缩', acpDecompress:'解压', acpHint:'通过 Host 的 /acp-prune 命令提交；选取菜单项会进入命令模式。', builtInAcp:'内置 ACP', thirdParty:'第三方供应方', acpRebase:'保留草稿并基于最新版本重试', acpRequested:'请求启用', upstream:'上游项目',
+      settingsTitle:'上下文监控',acpWarning:'不建议同时启用其他上下文压缩插件，以免发生冲突。',acpConflict:'检测到其他压缩后端。请先在插件管理器中停用冲突插件。',acpUnmanaged:'有未接入内置 ACP 的预设或旧会话修订；未切换后端。',acpActivationFailed:'后端切换失败，请检查有效的 profile 与预设配置。',acpInvalidAdvanced:'高级 ACP 配置无效，保留上一套有效设置。',acpAdvancedWarning:'不理解这些选项时请保留默认值。',acpApplied:'设置已应用。',acpSuperseded:'此设置已被另一次修改取代。',acpSavedBlocked:'设置已保存，但内置 ACP 未能按请求启用。', settingsDescription:'配置本机 DSH 的 ACP 行为；保存的是 Host 设置草稿，不会执行 JavaScript。', acpLoading:'正在读取 ACP 设置…', acpUnavailable:'Host 尚未提供 context-monitor-acp 设置或当前连接不可写。', acpEnabled:'启用 ACP', acpAutoNudge:'自动提醒', acpAutoTools:'自动工具', acpAutoCommand:'自动命令', acpAutoModel:'自动模型上下文上限', acpLimit:'模型上下文上限（留空表示不提交字段）', acpRetries:'溢出重试次数', acpThresholds:'Nudge 阈值（最小 / 最大 / 紧急）', acpPreset:'预设', acpCustom:'自定义',preserveHelp:'尽量保留上下文，接近上限才提醒。',relaxedHelp:'轻度压缩，比 preserve 稍早提醒。',balancedHelp:'默认平衡，与原插件的开箱阈值一致。',efficientHelp:'更勤修剪，减少 token 占用。',aggressiveHelp:'更早、更频繁地压缩。', acpApply:'应用', acpDiscard:'撤销草稿', acpDirty:'有未应用草稿', acpSaved:'设置已写入；正在等待 Host 生效状态。', acpSaveFailed:'应用失败或版本冲突；草稿已保留，请核对后重试。', acpStatusUnavailable:'运行状态不可用；不代表应用成功。', acpEffective:'有效', acpBlocked:'被阻止', acpPending:'切换中 / 等待 Host', acpPhase:'Host 阶段', acpReason:'原因', acpAdvanced:'高级选项',acpResetAdvanced:'恢复高级默认值', acpCoreOverrides:'coreOverrides JSON', acpPrompts:'prompts JSON', acpInvalidJson:'JSON 格式无效。', acpInvalidNumber:'数值无效。', acpGrowthInterval:'普通提醒增长间隔（tokens，留空用内核默认）',acpGrowthIntervalHelp:'两次普通提醒之间要求的最小上下文增长量；留空表示沿用内核的自适应间隔。',acpNudgeMessagesNormal:'普通提醒文案（留空用内置默认）',acpNudgeMessagesEmergency:'紧急提醒文案（留空用内置默认）',acpNudgeMessagesHelp:'纯文本正文，不解析 {pct} 等模板占位符；每条上限 2000 字符，空白等同恢复默认。',acpNudgeMessagesTooLong:'提醒文案超过 2000 字符上限。',acpGrowthConflict:'与 coreOverrides.nudge 的 minGrowthFloor/minGrowthRatio 冲突，请只保留一处。',acpMessagesConflict:'与 prompts.nudge 的同名模板冲突，请只保留一处。', acpStatus:'状态',acpStatusUsage:'查看压缩块和当前占用，无需参数',acpCompressUsage:'压缩范围：起始 seq、结束 seq、摘要',acpDecompressUsage:'读取压缩块：块 ID [偏移] [条数]', acpCompress:'压缩', acpDecompress:'解压', acpHint:'通过 Host 的 /acp-prune 命令提交；选取菜单项会进入命令模式。', builtInAcp:'内置 ACP', thirdParty:'第三方供应方', acpRebase:'保留草稿并基于最新版本重试', acpRequested:'请求启用', upstream:'上游项目',
        acpShortcuts:'显示 ACP 命令快捷项',
        acpShortcutsHelp:'一起显示 status、compress 和 decompress，仅在斜杠菜单显示 /acp-prune 时出现。',
        sessionBackend:'压缩后端', sessionBuiltin:'内置 ACP（billion-context-dsh）', sessionStock:'DSH 原生压缩', sessionExternal:'外部压缩后端', sessionSwitching:'切换中', sessionNone:'当前会话未加载', sessionUnknown:'当前会话未确认', acpProfileScope:'此处显示全局设置。当前会话实际使用的后端请查看「上下文」。', checkBackend:'重新检测'
     };
     const en = {
-      tab:'Context',title:'Context',subtitle:'Read-only telemetry · never alters compaction, caching or requests',loading:'Reading host projection…',noProjection:'Monitor projection unavailable. Check the host plugin and refresh. Conversation remains available.',current:'Projected context',last:'Latest request input',requests:'Recorded usage samples',totalInput:'Cumulative input (host)',cacheRead:'Cache reads (host)',output:'Output (host)',hit:'Cache-read share in range',window:'Context window',unavailable:'No data',unknownValue:'Unknown',estimate:'Host estimate, not outgoing measurement',actual:'Provider usage · excludes output',pressureNote:'Projection uses DSH contextPressure. Latest input uses provider usage. Numerator and capacity may be sampled at different times, especially after route changes. This view does not capture HTTP requests or verify a fork’s first request.',trend:'Context history',cacheTrend:'Cache-read share history',sampleNote:'Settled requests with explicit assistant/message usage only; failed-attempt-only usage is excluded. Red dashed markers show committed native summary replacements.',inputLegend:'Total input',cacheLegend:'Cache reads',capLegend:'Current capacity (reference)',foldLegend:'Compaction',noSamples:'No settled usage samples yet. Updates during normal conversation with no additional model calls.',range:'Range',recent60:'Latest 60 samples',recent180:'Latest 180 samples',recent600:'Latest 600 samples',ratioNote:'Cache reads / (uncached input + cache reads + cache writes). This is a token share, not request hit rate, monetary savings or KV residency. Unreported cache fields stay empty.',structure:'Compaction structure',records:'Summary records',resident:'Retained',folded:'Replaced',uncommitted:'No checkpoint observed',unknownStatus:'Surface state unknown',noBlocks:'No native summary records. Old bili proxy state is not automatically imported.',search:'Filter topics or block references',all:'All tiers',generic:'Generic / unknown tier',block:'Block / topic',tier:'Tier',span:'Source range',size:'Replaced → summary estimate',parents:'Source blocks',showParents:'Show all sources',hideParents:'Collapse',openLineage:'View distilled sources',lineageTitle:'Sources and tiers',lineageNote:'The blocks this one was distilled from. Retained blocks come first, then block order; replaced blocks remain recoverable from the session log.',closeDialog:'Close',backDialog:'Back',summaryTitle:'Summary body',noSummaryBody:'This block has no summary body to show.',summaryTruncated:'The summary is long; only its beginning is shown. The full text stays in the session log.',footResident:'Live on the surface',footFolded:'Folded into a higher summary',footUncommitted:'No checkpoint observed',footUnknown:'Surface state unknown',state:'Status',time:'Time',noTopic:'No topic',sizeNote:'Source size is logged shadowedTokenCount; summary size is text characters / 4, not provider measured. Nested folds overlap: row sizes must not be summed as cumulative savings. Summary bodies are shown on demand in this page only, capped at 4000 characters per block; the full text stays in the session log. Topics and summaries can both carry private conversation content, so scrub before sharing a screenshot.',unknownLedger:'Unsupported ACP metadata version; generic summary records remain available.',partial:'History is bounded to 600 usage samples and 400 summary records. Counts and surface state may cover only retained records.',more:'Show more records',emptyFilter:'No matching compaction records.',genericBlock:'Native summary',transactionOpen:'Transaction not closed',transactionError:'Transaction recorded an error',method:'Measurement and safety',methodText:'Read-only session projections and a live backend check. The monitor does not send model requests, change prompts, or read a legacy proxy database. Generic telemetry remains available when the backend cannot be confirmed.',trendData:'Recent request data',seq:'Log seq',input:'Total input',cache:'Cache read',sampleHit:'Cache-read share',route:'Route',readonly:'Read only',pending:'While streaming, shows the previous settled sample',historical:'Includes inherited history; not a separate bill for the current child session',
-      settingsTitle:'Context monitor',acpWarning:'Do not enable other context compaction plugins alongside this engine.',acpConflict:'Another compaction backend was detected. Disable the conflicting plugin first.',acpUnmanaged:'A preset or an older session revision is not managed by the built-in engine.',acpActivationFailed:'Backend switch failed. Check the effective profile and presets.',acpInvalidAdvanced:'Invalid advanced ACP settings. The last effective configuration was retained.',acpAdvancedWarning:'Keep the defaults unless you understand these options.',acpApplied:'Settings applied.',acpSuperseded:'Another edit superseded these settings.',acpSavedBlocked:'Settings saved, but the ACP engine could not activate as requested.',settingsDescription:'Configure DSH built-in ACP behavior. Advanced values are validated JSON, never executed.',acpLoading:'Loading ACP settings…',acpUnavailable:'Host does not serve context-monitor-acp settings or this connection is not writable.',acpEnabled:'Enable ACP',acpAutoNudge:'Automatic nudges',acpAutoTools:'Automatic tools',acpAutoCommand:'Automatic commands',acpAutoModel:'Automatic model context limit',acpLimit:'Model context limit (blank leaves field unset)',acpRetries:'Overflow retries',acpThresholds:'Nudge thresholds (min / max / emergency)',acpPreset:'Preset',acpCustom:'Custom',preserveHelp:'Keep more context; nudge near the limit.',relaxedHelp:'Nudge slightly earlier than preserve.',balancedHelp:'Default balance, using the original engine thresholds.',efficientHelp:'Prune more often to reduce token pressure.',aggressiveHelp:'Prune earlier and more often.',acpApply:'Apply',acpDiscard:'Discard draft',acpDirty:'Unapplied draft',acpSaved:'Settings written; waiting for Host effective status.',acpSaveFailed:'Apply failed or revision conflicted; draft preserved for review.',acpStatusUnavailable:'Runtime status unavailable; this does not mean Apply succeeded.',acpEffective:'Effective',acpBlocked:'Blocked',acpPending:'Switching / waiting for Host',acpPhase:'Host phase',acpReason:'Reason',acpAdvanced:'Advanced options',acpResetAdvanced:'Restore advanced defaults',acpCoreOverrides:'coreOverrides JSON',acpPrompts:'prompts JSON',acpInvalidJson:'Invalid JSON.',acpInvalidNumber:'Invalid number.',acpStatus:'Status',acpStatusUsage:'Show blocks and context usage; no arguments',acpCompressUsage:'Compress a range: start seq, end seq, summary',acpDecompressUsage:'Read a block: block ID [offset] [limit]',acpCompress:'Compress',acpDecompress:'Decompress',acpHint:'Submits through the Host /acp-prune command; selecting a menu item enters command mode.',builtInAcp:'Built-in ACP',thirdParty:'Third-party provider',acpRebase:'Keep draft and retry on latest revision',acpRequested:'Requested enabled',upstream:'Upstream projects',
+      tab:'Context',title:'Context',subtitle:'Read-only telemetry · never alters compaction, caching or requests',loading:'Reading host projection…',noProjection:'Monitor projection unavailable. Check the host plugin and refresh. Conversation remains available.',current:'Projected context',last:'Latest request input',requests:'Recorded usage samples',totalInput:'Cumulative input (host)',cacheRead:'Cache reads (host)',output:'Output (host)',hit:'Cache-read share in range',window:'Context window',unavailable:'No data',unknownValue:'Unknown',estimate:'Host estimate, not outgoing measurement',actual:'Provider usage · excludes output',pressureNote:'Projection uses DSH contextPressure. Latest input uses provider usage. Numerator and capacity may be sampled at different times, especially after route changes. This view does not capture HTTP requests or verify a fork’s first request.',trend:'Context history',cacheTrend:'Cache-read share history',sampleNote:'Settled requests with explicit assistant/message usage only; failed-attempt-only usage is excluded. Red dashed markers show committed native summary replacements.',inputLegend:'Total input',cacheLegend:'Cache reads',capLegend:'Current capacity (reference)',foldLegend:'Compaction',noSamples:'No settled usage samples yet. Updates during normal conversation with no additional model calls.',noCacheData:'No cache-hit data in this window.',viewportHint:'Wheel or two-finger pinch zooms around the pointer; drag pans without changing the sample scale. Drag to the right edge to resume following the newest sample. Keyboard: arrow keys pan, +/− zoom. The newest 600 samples are shown by default.',resetView:'Reset view',windowCount:'Current window: ',samplesUnit:'samples',ratioNote:'Cache reads / (uncached input + cache reads + cache writes). This is a token share, not request hit rate, monetary savings or KV residency. Unreported cache fields stay empty.',structure:'Compaction structure',records:'Summary records',resident:'Retained',folded:'Replaced',uncommitted:'No checkpoint observed',unknownStatus:'Surface state unknown',noBlocks:'No native summary records. Old bili proxy state is not automatically imported.',search:'Filter topics or block references',all:'All tiers',generic:'Generic / unknown tier',block:'Block / topic',tier:'Tier',span:'Source range',size:'Replaced → summary estimate',parents:'Source blocks',showParents:'Show all sources',hideParents:'Collapse',openLineage:'View distilled sources',lineageTitle:'Sources and tiers',lineageNote:'The blocks this one was distilled from. Retained blocks come first, then block order; replaced blocks remain recoverable from the session log.',closeDialog:'Close',backDialog:'Back',summaryTitle:'Summary body',noSummaryBody:'This block has no summary body to show.',summaryTruncated:'The summary is long; only its beginning is shown. The full text stays in the session log.',footResident:'Live on the surface',footFolded:'Folded into a higher summary',footUncommitted:'No checkpoint observed',footUnknown:'Surface state unknown',state:'Status',time:'Time',noTopic:'No topic',sizeNote:'Source size is logged shadowedTokenCount; summary size is text characters / 4, not provider measured. Nested folds overlap: row sizes must not be summed as cumulative savings. Summary bodies are shown on demand in this page only, capped at 4000 characters per block; the full text stays in the session log. Topics and summaries can both carry private conversation content, so scrub before sharing a screenshot.',unknownLedger:'Unsupported ACP metadata version; generic summary records remain available.',partial:'Summary records are bounded: only the latest 400 are kept, older ones are not shown. Usage samples are kept in full. Counts and surface state may cover only retained records.',more:'Show more records',emptyFilter:'No matching compaction records.',genericBlock:'Native summary',transactionOpen:'Transaction not closed',transactionError:'Transaction recorded an error',method:'Measurement and safety',methodText:'Read-only session projections and a live backend check. The monitor does not send model requests, change prompts, or read a legacy proxy database. Generic telemetry remains available when the backend cannot be confirmed.',trendData:'Recent request data',seq:'Log seq',input:'Total input',cache:'Cache read',sampleHit:'Cache-read share',route:'Route',readonly:'Read only',pending:'While streaming, shows the previous settled sample',historical:'Includes inherited history; not a separate bill for the current child session',
+      settingsTitle:'Context monitor',acpWarning:'Do not enable other context compaction plugins alongside this engine.',acpConflict:'Another compaction backend was detected. Disable the conflicting plugin first.',acpUnmanaged:'A preset or an older session revision is not managed by the built-in engine.',acpActivationFailed:'Backend switch failed. Check the effective profile and presets.',acpInvalidAdvanced:'Invalid advanced ACP settings. The last effective configuration was retained.',acpAdvancedWarning:'Keep the defaults unless you understand these options.',acpApplied:'Settings applied.',acpSuperseded:'Another edit superseded these settings.',acpSavedBlocked:'Settings saved, but the ACP engine could not activate as requested.',settingsDescription:'Configure DSH built-in ACP behavior. Advanced values are validated JSON, never executed.',acpLoading:'Loading ACP settings…',acpUnavailable:'Host does not serve context-monitor-acp settings or this connection is not writable.',acpEnabled:'Enable ACP',acpAutoNudge:'Automatic nudges',acpAutoTools:'Automatic tools',acpAutoCommand:'Automatic commands',acpAutoModel:'Automatic model context limit',acpLimit:'Model context limit (blank leaves field unset)',acpRetries:'Overflow retries',acpThresholds:'Nudge thresholds (min / max / emergency)',acpPreset:'Preset',acpCustom:'Custom',preserveHelp:'Keep more context; nudge near the limit.',relaxedHelp:'Nudge slightly earlier than preserve.',balancedHelp:'Default balance, using the original engine thresholds.',efficientHelp:'Prune more often to reduce token pressure.',aggressiveHelp:'Prune earlier and more often.',acpApply:'Apply',acpDiscard:'Discard draft',acpDirty:'Unapplied draft',acpSaved:'Settings written; waiting for Host effective status.',acpSaveFailed:'Apply failed or revision conflicted; draft preserved for review.',acpStatusUnavailable:'Runtime status unavailable; this does not mean Apply succeeded.',acpEffective:'Effective',acpBlocked:'Blocked',acpPending:'Switching / waiting for Host',acpPhase:'Host phase',acpReason:'Reason',acpAdvanced:'Advanced options',acpResetAdvanced:'Restore advanced defaults',acpCoreOverrides:'coreOverrides JSON',acpPrompts:'prompts JSON',acpInvalidJson:'Invalid JSON.',acpInvalidNumber:'Invalid number.',acpGrowthInterval:'Normal nudge growth interval (tokens; blank = kernel default)',acpGrowthIntervalHelp:'Minimum context growth required between normal nudges; blank keeps the kernel adaptive interval.',acpNudgeMessagesNormal:'Normal nudge message (blank = built-in default)',acpNudgeMessagesEmergency:'Emergency nudge message (blank = built-in default)',acpNudgeMessagesHelp:'Plain text; {pct}-style placeholders are not expanded. Each entry is capped at 2000 characters; blank restores the default.',acpNudgeMessagesTooLong:'A nudge message exceeds the 2000-character limit.',acpGrowthConflict:'Conflicts with coreOverrides.nudge minGrowthFloor/minGrowthRatio; keep only one.',acpMessagesConflict:'Conflicts with the prompts.nudge template of the same key; keep only one.',acpStatus:'Status',acpStatusUsage:'Show blocks and context usage; no arguments',acpCompressUsage:'Compress a range: start seq, end seq, summary',acpDecompressUsage:'Read a block: block ID [offset] [limit]',acpCompress:'Compress',acpDecompress:'Decompress',acpHint:'Submits through the Host /acp-prune command; selecting a menu item enters command mode.',builtInAcp:'Built-in ACP',thirdParty:'Third-party provider',acpRebase:'Keep draft and retry on latest revision',acpRequested:'Requested enabled',upstream:'Upstream projects',
        acpShortcuts:'Show ACP command shortcuts',
        acpShortcutsHelp:'Show status, compress and decompress together whenever /acp-prune appears in the slash menu.',
        sessionBackend:'Compression backend', sessionBuiltin:'Built-in ACP (billion-context-dsh)', sessionStock:'DSH native compaction', sessionExternal:'External compaction backend', sessionSwitching:'Switching', sessionNone:'Not loaded for this session', sessionUnknown:'Not confirmed for this session', acpProfileScope:'These are profile-wide settings. See Context for the current session’s actual backend.', checkBackend:'Check again'
@@ -46,7 +48,17 @@ window.__ModuleLoader__.load({
 .dcm{height:100%;min-height:0;overflow:auto;box-sizing:border-box;padding:24px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);font-size:13px;line-height:1.6;container-type:inline-size}
 .dcm *{box-sizing:border-box}.dcm-inner{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:18px}.dcm h2{font-size:23px;line-height:1.3;letter-spacing:-.4px;margin:0}.dcm h3{font-size:15px;line-height:1.4;margin:0;font-weight:600}.dcm p{margin:0}.dcm-muted{color:var(--dsw-alias-label-tertiary);font-size:12px}.dcm-header,.dcm-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.dcm-title{display:flex;gap:10px;align-items:center}.dcm-tag{border:1px solid var(--dsw-alias-border-l4);border-radius:20px;padding:2px 9px;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .dcm-card{padding:18px;border:1px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l4));background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-2));border-radius:16px;min-width:0}.dcm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.dcm-stat{border:1px solid var(--dsw-alias-border-l4);border-radius:12px;padding:14px;min-width:0;background:var(--dsw-alias-bg-layer-1)}.dcm-value{font-size:24px;font-weight:650;letter-spacing:-.5px;font-variant-numeric:tabular-nums;margin-top:6px;overflow-wrap:anywhere}.dcm-value small{font-size:12px;font-weight:400;letter-spacing:0;color:var(--dsw-alias-label-tertiary)}
-.dcm button,.dcm select,.dcm input,.dcm textarea{font:inherit;border:1px solid var(--dsw-alias-border-l3);border-radius:8px;padding:6px 10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);min-height:34px}.dcm fieldset{border:0;padding:0;margin:0;min-width:0}.dcm legend{font-weight:600;margin:10px 0}.dcm-control{display:flex;align-items:center;gap:9px;min-height:36px}.dcm-control input[type=checkbox]{min-width:18px;flex:none;accent-color:var(--dsw-alias-state-business-primary)}.dcm-control-stack{align-items:stretch;flex-direction:column;gap:4px;min-width:min(100%,220px)}.dcm-control-stack input,.dcm-control-stack textarea,.dcm-control-stack select{width:100%;min-width:0;max-width:100%}.dcm-control-stack textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}.dcm-control-row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.dcm-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.dcm-status-grid>div{overflow-wrap:anywhere;padding:10px;border:1px solid var(--dsw-alias-border-l4);border-radius:10px;min-width:0}.dcm-status-grid p{overflow-wrap:anywhere}.dcm-settings{height:auto;min-height:100%;overflow:auto}.dcm-settings .dcm-inner{max-width:960px}.dcm-settings fieldset{display:flex;flex-direction:column;gap:10px}.dcm-settings .dcm-bar{justify-content:flex-start}.dcm-settings .dcm-bar>div{margin-left:auto}@container(max-width:540px){.dcm-settings{padding:14px}.dcm-control-row>.dcm-control-stack{flex:1 1 100%}.dcm-settings .dcm-bar>span{flex:1 1 100%}.dcm-settings .dcm-bar>div{margin-left:0}}\n.dcm button,.dcm select,.dcm input{font:inherit;border:1px solid var(--dsw-alias-border-l3);border-radius:8px;padding:6px 10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);min-height:34px}.dcm button{cursor:pointer}.dcm button:disabled{opacity:.55;cursor:default}.dcm button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.dcm :is(button,select,input,summary):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}.dcm input{min-width:140px;max-width:100%;flex:1}.dcm-filter{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.dcm-chart-block{margin:12px 0 6px}.dcm-chart-cap{text-align:right;margin-bottom:8px!important;overflow-wrap:anywhere}.dcm-chart-layout{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:10px;row-gap:6px;min-width:0}.dcm-yaxis{height:190px;min-width:5ch;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;font-size:11px;line-height:12px;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}.dcm-chart{display:block;width:100%;height:190px;min-width:0;overflow:visible}.dcm-chart path,.dcm-chart line{vector-effect:non-scaling-stroke}.dcm-chart-times{grid-column:2;display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;min-width:0}.dcm-chart-times time{min-width:0;overflow-wrap:anywhere}.dcm-chart-times time:last-child{text-align:right}.dcm-input{stroke:var(--dsw-alias-state-business-primary);fill:none;stroke-width:2}.dcm-cached{stroke:none;fill:var(--dsw-alias-state-business-primary);fill-opacity:.22}.dcm-fold{stroke:var(--dsw-alias-state-error-primary);stroke-dasharray:4 4;opacity:.7}.dcm-axis{stroke:var(--dsw-alias-border-l4)}.dcm-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--dsw-alias-label-secondary)}.dcm-dot{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--dsw-alias-state-business-primary);margin-right:6px}.dcm-dot.cache{background:var(--dsw-alias-state-business-primary);opacity:.22}.dcm-dot.fold{background:var(--dsw-alias-state-error-primary)}.dcm-meter{height:8px;border-radius:8px;overflow:hidden;background:var(--dsw-alias-border-l4);margin:12px 0 7px}.dcm-meter>span{height:100%;display:block;background:var(--dsw-alias-state-business-primary)}.dcm-meter[data-level=high]>span{background:var(--dsw-alias-state-error-primary)}.dcm-note{border-left:3px solid var(--dsw-alias-state-business-primary);padding:8px 12px;background:var(--dsw-alias-bg-layer-1);border-radius:0 8px 8px 0}.dcm-tablewrap{max-width:100%;overflow:auto}.dcm table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}.dcm th{color:var(--dsw-alias-label-tertiary);font-weight:500;text-align:left}.dcm th,.dcm td{padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l4);vertical-align:top}.dcm th:first-child,.dcm td:first-child{padding-left:0}.dcm-topic{white-space:normal;min-width:160px;max-width:260px;overflow-wrap:anywhere}.dcm code{font:11px ui-monospace,monospace;overflow-wrap:anywhere}.dcm-state{font-size:11px;color:var(--dsw-alias-label-secondary)}.dcm-state.active{color:var(--dsw-alias-state-success-primary)}.dcm-empty{padding:26px 0;text-align:center;color:var(--dsw-alias-label-tertiary)}.dcm details>summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label-secondary)}.dcm details>p{margin-top:10px}.dcm-spaced{margin-top:12px!important}.dcm-route{overflow-wrap:anywhere;word-break:break-word}.dcm-tiers{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.dcm-latest{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.dcm button,.dcm select,.dcm input,.dcm textarea{font:inherit;border:1px solid var(--dsw-alias-border-l3);border-radius:8px;padding:6px 10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);min-height:34px}.dcm fieldset{border:0;padding:0;margin:0;min-width:0}.dcm legend{font-weight:600;margin:10px 0}.dcm-control{display:flex;align-items:center;gap:9px;min-height:36px}.dcm-control input[type=checkbox]{min-width:18px;flex:none;accent-color:var(--dsw-alias-state-business-primary)}.dcm-control-stack{align-items:stretch;flex-direction:column;gap:4px;min-width:min(100%,220px)}.dcm-control-stack input,.dcm-control-stack textarea,.dcm-control-stack select{width:100%;min-width:0;max-width:100%}.dcm-control-stack textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}.dcm-control-row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.dcm-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.dcm-status-grid>div{overflow-wrap:anywhere;padding:10px;border:1px solid var(--dsw-alias-border-l4);border-radius:10px;min-width:0}.dcm-status-grid p{overflow-wrap:anywhere}.dcm-settings{height:auto;min-height:100%;overflow:auto}.dcm-settings .dcm-inner{max-width:960px}.dcm-settings fieldset{display:flex;flex-direction:column;gap:10px}.dcm-settings .dcm-bar{justify-content:flex-start}.dcm-settings .dcm-bar>div{margin-left:auto}@container(max-width:540px){.dcm-settings{padding:14px}.dcm-control-row>.dcm-control-stack{flex:1 1 100%}.dcm-settings .dcm-bar>span{flex:1 1 100%}.dcm-settings .dcm-bar>div{margin-left:0}}\n.dcm button,.dcm select,.dcm input{font:inherit;border:1px solid var(--dsw-alias-border-l3);border-radius:8px;padding:6px 10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);min-height:34px}.dcm button{cursor:pointer}.dcm button:disabled{opacity:.55;cursor:default}.dcm button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.dcm :is(button,select,input,summary):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}.dcm input{min-width:140px;max-width:100%;flex:1}.dcm-filter{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.dcm-chart-block{margin:12px 0 6px}.dcm-chart-cap{text-align:right;margin-bottom:8px!important;overflow-wrap:anywhere}.dcm-chart-layout{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:10px;row-gap:6px;min-width:0}.dcm-yaxis{height:190px;min-width:5ch;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;font-size:11px;line-height:12px;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}.dcm-chart{display:block;width:100%;height:190px;min-width:0;overflow:visible}.dcm-chart path,.dcm-chart line{vector-effect:non-scaling-stroke}.dcm-chart-times{grid-column:2;display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;min-width:0}.dcm-chart-times time{min-width:0;overflow-wrap:anywhere}.dcm-chart-times time:last-child{text-align:right}
+/* Hover tooltip: mouse-only info card. The wrapper is the bounded coordinate
+   space, max-inline-size keeps the card inside the plot, and pointer-events
+   stays off so the card can never intercept pan, pinch or wheel gestures. */
+.dcm .dcm-chart-plot{position:relative;min-inline-size:0}
+.dcm .dcm-cursor{stroke:var(--dsw-alias-label-tertiary)}
+.dcm .dcm-tip{position:absolute;top:4px;z-index:5;display:flex;flex-direction:column;gap:2px;padding:7px 9px;border:1px solid var(--dsw-alias-border-l4);border-radius:10px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 10px 28px rgb(0 0 0 / .28);font-size:11px;line-height:1.5;max-inline-size:50%;pointer-events:none}
+.dcm .dcm-tip-row{display:flex;justify-content:space-between;gap:12px}
+.dcm .dcm-tip-row>span{min-inline-size:0;overflow-wrap:anywhere}
+.dcm .dcm-tip-label{color:var(--dsw-alias-label-tertiary)}
+.dcm .dcm-tip-value{font-variant-numeric:tabular-nums;text-align:right}.dcm .dcm-chart-nodata{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;pointer-events:none}.dcm-input{stroke:var(--dsw-alias-state-business-primary);fill:none;stroke-width:2}.dcm-cached{stroke:none;fill:var(--dsw-alias-state-business-primary);fill-opacity:.22}.dcm-fold{stroke:var(--dsw-alias-state-error-primary);stroke-dasharray:4 4;opacity:.7}.dcm-axis{stroke:var(--dsw-alias-border-l4)}.dcm-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--dsw-alias-label-secondary)}.dcm-dot{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--dsw-alias-state-business-primary);margin-right:6px}.dcm-dot.cache{background:var(--dsw-alias-state-business-primary);opacity:.22}.dcm-dot.fold{background:var(--dsw-alias-state-error-primary)}.dcm-meter{height:8px;border-radius:8px;overflow:hidden;background:var(--dsw-alias-border-l4);margin:12px 0 7px}.dcm-meter>span{height:100%;display:block;background:var(--dsw-alias-state-business-primary)}.dcm-meter[data-level=high]>span{background:var(--dsw-alias-state-error-primary)}.dcm-note{border-left:3px solid var(--dsw-alias-state-business-primary);padding:8px 12px;background:var(--dsw-alias-bg-layer-1);border-radius:0 8px 8px 0}.dcm-tablewrap{max-width:100%;overflow:auto}.dcm table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}.dcm th{color:var(--dsw-alias-label-tertiary);font-weight:500;text-align:left}.dcm th,.dcm td{padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l4);vertical-align:top}.dcm th:first-child,.dcm td:first-child{padding-left:0}.dcm-topic{white-space:normal;min-width:160px;max-width:260px;overflow-wrap:anywhere}.dcm code{font:11px ui-monospace,monospace;overflow-wrap:anywhere}.dcm-state{font-size:11px;color:var(--dsw-alias-label-secondary)}.dcm-state.active{color:var(--dsw-alias-state-success-primary)}.dcm-empty{padding:26px 0;text-align:center;color:var(--dsw-alias-label-tertiary)}.dcm details>summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label-secondary)}.dcm details>p{margin-top:10px}.dcm-spaced{margin-top:12px!important}.dcm-route{overflow-wrap:anywhere;word-break:break-word}.dcm-tiers{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.dcm-latest{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
 /* Charts and tables must never size the shared column from their contents. */
 .dcm{inline-size:100%;min-inline-size:0;max-inline-size:100%}
 .dcm .dcm-inner{inline-size:100%;min-inline-size:0;display:grid;grid-template-columns:minmax(0,1fr)}
@@ -116,50 +128,347 @@ window.__ModuleLoader__.load({
    stay mounted on every view tab; while this view is mounted, they must not
    intercept gestures meant for context content. */
 [data-conversation-content]:has(.dcm) [data-width-handle]{display:none!important;pointer-events:none!important}
+/* Trend viewport gestures: both charts share one zoom/pan window. The plot
+   itself opts out of browser touch handling entirely (touch-action:none):
+   with pan-y, a two-finger pinch that drifts vertically can be claimed by
+   page scrolling, which fires pointercancel and kills the gesture. Scrolling
+   stays available everywhere around the narrow plot strip. The wheel handler
+   is a real non-passive listener attached in JS, so it can preventDefault. */
+.dcm .dcm-chart{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.dcm .dcm-chart:active{cursor:grabbing}
+.dcm .dcm-chart:focus{outline:none;box-shadow:none}
+/* Outline the whole chart for keyboard focus, never for a pointer gesture. */
+.dcm .dcm-chart-layout:has(.dcm-chart:focus-visible:not([data-dcm-pointer-mode])){outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:3px}
+@media (forced-colors:active){.dcm .dcm-chart-layout:has(.dcm-chart:focus-visible:not([data-dcm-pointer-mode])){outline-color:Highlight}}
 `;
     const fmt = n => typeof n !== 'number' || !Number.isFinite(n) ? '—' : n >= 1e6 ? `${(n/1e6).toFixed(2)}M` : n >= 1e3 ? `${(n/1e3).toFixed(1)}K` : String(Math.round(n));
     const pct = n => typeof n === 'number' && Number.isFinite(n) ? `${(n*100).toFixed(1)}%` : '—';
     const time = n => typeof n === 'number' ? new Date(n).toLocaleString('sv-SE') : '—';
+    // Full precision for per-sample inspection (the hover tooltip): grouped
+    // digits instead of the compact axis scale, '—' when the field is absent.
+    const exact = n => typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n.toLocaleString('sv-SE') : '—';
     const valid = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
-    function Chart({samples,blocks,capacity,ratio,t}) {
-      if (!samples.length || (ratio && samples.every(s=>s.hit===null))) return h('p',{className:'dcm-empty'},t('noSamples'));
-      // Axis text lives in HTML at its actual CSS font size. SVG text would
-      // scale on phones while its fixed left gutter stays too narrow.
-      const W=1000,H=190,L=0,R=0,T=6,B=6;
-      const max=ratio?1:Math.max(1,...samples.map(s=>s.input),valid(capacity)?capacity:0)*1.04;
-      const x=i=>L+(W-L-R)*i/Math.max(1,samples.length-1), y=v=>H-B-(H-T-B)*Math.min(max,Math.max(0,v))/max;
-      const path=key=>{let open=false;return samples.map((s,i)=>{const v=s[key];if(!valid(v)){open=false;return ''}if(i>0&&(s.provider!==samples[i-1].provider||s.model!==samples[i-1].model))open=false;const cmd=open?'L':'M';open=true;return `${cmd}${x(i).toFixed(2)},${y(v).toFixed(2)}`}).join(' ')};
-      const cachedArea = () => {
-        const polygons = [];
-        let segment = [];
-        const close = () => {
-          if (segment.length) {
-            const first = segment[0], last = segment.at(-1);
-            polygons.push(`M${x(first.index)},${y(0)} ${segment.map(p=>`L${x(p.index)},${y(p.value)}`).join(' ')} L${x(last.index)},${y(0)} Z`);
-            segment = [];
-          }
-        };
-        samples.forEach((sample,index) => {
-          if (index > 0 && (sample.provider !== samples[index-1].provider || sample.model !== samples[index-1].model)) close();
-          if (!valid(sample.read)) { close(); return; }
-          segment.push({index,value:sample.read});
-        });
-        close();
-        return polygons.join(' ');
+    /* dcm-trend-view:start (pure viewport math; tests extract and run this block) */
+    // The displayed window is an index span over state.samples. `null` follows
+    // the latest samples with the default width; a {start,end,follow} view is a
+    // concrete window whose `follow` flag pins the right edge to the newest
+    // sample, so live updates slide it instead of being cut off.
+    const TREND_DEFAULT_SAMPLES=600, TREND_MIN_SAMPLES=5, TREND_WHEEL_K=0.002;
+    const trendClamp=(value,lo,hi)=>Math.min(hi,Math.max(lo,value));
+    function trendEffectiveView(view,total){
+      if(!(Number.isInteger(total)&&total>0))return {start:0,end:-1,follow:true};
+      if(!view)return {start:Math.max(0,total-TREND_DEFAULT_SAMPLES),end:total-1,follow:true};
+      if(view.follow){
+        // Re-apply the minimum span: a follow window created while the history
+        // was tiny (span = whole history) must widen back to the zoom floor as
+        // samples arrive, instead of staying stuck below it forever.
+        const width=Math.max(Math.min(TREND_MIN_SAMPLES,total-1),Math.round(view.end)-Math.round(view.start));
+        return {start:Math.max(0,total-1-width),end:total-1,follow:true};
+      }
+      return trendClampView(view,total);
+    }
+    // Manual windows are clamped into [0,total-1], keep at least the minimum
+    // span (or the whole history when it is shorter), and never exceed it.
+    function trendClampView(view,total){
+      let start=Math.round(Number(view&&view.start)),end=Math.round(Number(view&&view.end));
+      if(!Number.isFinite(start)||!Number.isFinite(end))return trendEffectiveView(null,total);
+      const maxSpan=total-1,span=trendClamp(end-start,Math.min(TREND_MIN_SAMPLES,maxSpan),maxSpan);
+      start=Math.round((start+end)/2-span/2);end=start+span;
+      if(start<0){start=0;end=span}
+      if(end>maxSpan){end=maxSpan;start=Math.max(0,end-span)}
+      return {start,end,follow:false};
+    }
+    // factor<1 zooms in, factor>1 zooms out. The factor itself is not clamped
+    // here: the wheel path gets its per-event [.5,2] clamp from
+    // trendWheelFactor, and the pinch path passes an unbounded ratio measured
+    // against the pinch start, so reversing direction mid-gesture stays exact
+    // instead of sticking on rounded increments. Either way the resulting span
+    // is clamped to the history bounds and the zoom floor below. Zooms are
+    // pointer-centric: a manual view zooms around the anchor fraction so the
+    // sample under the pointer stays put. A following view zooms out while
+    // staying pinned to the newest sample (up to the whole history); zooming
+    // in detaches into that anchored manual window, unless the pointer sits at
+    // the right edge, where the newest sample is the anchor and follow
+    // survives.
+    function trendZoomView(view,factor,anchorFraction,total){
+      const base=trendEffectiveView(view,total);
+      if(base.end<base.start)return base;
+      const maxSpan=total-1,span=base.end-base.start;
+      const zoom=Number.isFinite(factor)?factor:1;
+      const nextSpan=Math.round(trendClamp(span*zoom,Math.min(TREND_MIN_SAMPLES,maxSpan),maxSpan));
+      const anchor=trendClamp(Number.isFinite(anchorFraction)?anchorFraction:.5,0,1);
+      if(base.follow&&(nextSpan>=span||anchor>=1))return {start:Math.max(0,maxSpan-nextSpan),end:maxSpan,follow:true};
+      let start=Math.round((base.start+anchor*span)-anchor*nextSpan),end=start+nextSpan;
+      if(start<0){start=0;end=nextSpan}
+      if(end>maxSpan){end=maxSpan;start=Math.max(0,end-nextSpan)}
+      return {start,end,follow:base.follow&&end===maxSpan};
+    }
+    // deltaSamples>0 moves the window toward newer samples. Dragging into the
+    // right edge resumes following with the current width.
+    function trendPanView(view,deltaSamples,total){
+      const base=trendEffectiveView(view,total);
+      if(base.end<base.start)return base;
+      const maxSpan=total-1,span=base.end-base.start;
+      const shift=Number.isFinite(deltaSamples)?Math.round(deltaSamples):0;
+      if(shift===0)return base;
+      let start=base.start+shift,end=base.end+shift,follow=false;
+      if(start<0){end-=start;start=0}
+      if(end>=maxSpan){end=maxSpan;start=Math.max(0,end-span);follow=true}
+      return {start,end,follow};
+    }
+    // One wheel notch (~100 px, or its line/page equivalents) zooms by e^0.2;
+    // per-event factors stay in [.5,2] so a huge delta cannot jump the view.
+    function trendWheelFactor(deltaY,deltaMode){
+      const delta=deltaMode===1?deltaY*16:deltaMode===2?deltaY*100:Number(deltaY);
+      if(!Number.isFinite(delta)||delta===0)return 1;
+      return trendClamp(Math.exp(delta*TREND_WHEEL_K),.5,2);
+    }
+    // Spreading fingers (current distance grows) zoom in: ratio<1. The ratio is
+    // unbounded — one continuous pinch may cross any zoom level; the resulting
+    // span is clamped by trendZoomView instead.
+    function trendPinchFactor(startDistance,currentDistance){
+      if(!Number.isFinite(startDistance)||!Number.isFinite(currentDistance)||startDistance<=0||currentDistance<=0)return 1;
+      return startDistance/currentDistance;
+    }
+    // Hover resolves the nearest visible sample from a pointer fraction in
+    // O(1): one round, no window scan, no geometry rebuild per move.
+    function trendHoverIndex(fraction,length){
+      if(!(Number.isInteger(length)&&length>0))return null;
+      const anchor=Number.isFinite(fraction)?trendClamp(fraction,0,1):.5;
+      return Math.round(anchor*(length-1));
+    }
+    /* dcm-trend-view:end */
+    // Both charts share one viewport, so every gesture instance only writes the
+    // same setView. Wheel must be a real non-passive listener: React registers
+    // wheel handlers passively, and a passive handler cannot stop page scroll.
+    // The wheel listener binds through a callback ref (attachSvg), so it also
+    // reconnects when the plot element is replaced while `total` is unchanged —
+    // e.g. the ratio chart toggles between "no cache data" and a real plot as
+    // the shared viewport pans across samples without hit values.
+    function useTrendGestures(total,view,setView){
+      // Both plots move together. Hide the ring on whichever one has keyboard
+      // focus without blurring it, even when the pointer acts on the other plot.
+      const hideFocusedRing=svg=>{
+        const focused=svg.ownerDocument.activeElement;
+        if(focused?.matches('.dcm .dcm-chart'))focused.setAttribute('data-dcm-pointer-mode','');
       };
-      const marks=blocks.filter(b=>b.checkpointSeq!==null&&b.checkpointSeq>=samples[0].seq&&b.checkpointSeq<=samples.at(-1).seq);
-      const ticks=[1,.75,.5,.25,0].map(fraction=>max*fraction);
-      const children=ticks.map((value,i)=>h('line',{key:`g${i}`,className:'dcm-axis',x1:L,x2:W-R,y1:y(value),y2:y(value)}));
-      if(!ratio&&valid(capacity)&&capacity>0)children.push(h('line',{key:'cap',className:'dcm-fold',x1:L,x2:W-R,y1:y(capacity),y2:y(capacity)},h('title',null,`${t('capLegend')} ${fmt(capacity)}`)));
-      marks.forEach(b=>{const next=samples.findIndex(s=>s.seq>=b.checkpointSeq);const px=x(Math.max(0,next));children.push(h('line',{key:`m${b.id}`,className:'dcm-fold',x1:px,x2:px,y1:T,y2:H-B},h('title',null,`${t('foldLegend')} ${b.ref||b.id} · ${time(b.time)}`)))});
-      if(!ratio)children.push(h('path',{key:'cache',className:'dcm-cached',d:cachedArea()}));
-      children.push(h('path',{key:'input',className:'dcm-input',d:path(ratio?'hit':'input')}));
-      if(samples.length===1){const v=ratio?samples[0].hit:samples[0].input;if(valid(v))children.push(h('circle',{key:'one',cx:x(0),cy:y(v),r:3,fill:'var(--dsw-alias-state-business-primary)'}))}
+      const clearPointerMode=event=>event.currentTarget.removeAttribute('data-dcm-pointer-mode');
+      const pointers=React.useRef(new Map()),pinch=React.useRef(null),viewRef=React.useRef(view),panOrigin=React.useRef(null);
+      viewRef.current=view;
+      const [svgNode,setSvgNode]=React.useState(null);
+      const attachSvg=React.useCallback(node=>setSvgNode(node),[]);
+      React.useEffect(()=>{
+        if(!svgNode)return;
+        const onWheel=event=>{
+          if(event.defaultPrevented)return;
+          event.preventDefault();
+          const rect=svgNode.getBoundingClientRect();
+          if(!(rect.width>0))return;
+          hideFocusedRing(svgNode);
+          const fraction=(event.clientX-rect.left)/rect.width;
+          setView(current=>trendZoomView(current,trendWheelFactor(event.deltaY,event.deltaMode),fraction,total));
+        };
+        svgNode.addEventListener('wheel',onWheel,{passive:false});
+        return()=>{svgNode.removeEventListener('wheel',onWheel);pointers.current.clear();pinch.current=null;panOrigin.current=null;};
+      },[svgNode,total,setView]);
+      const onPointerDown=event=>{
+        if(event.pointerType==='mouse'&&event.button!==0)return;
+        const svg=event.currentTarget;
+        hideFocusedRing(svg);
+        svg.setAttribute('data-dcm-pointer-mode','');
+        try{svg.setPointerCapture(event.pointerId)}catch(_error){}
+        pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
+        if(pointers.current.size===1){
+          // Pan scales the cumulative displacement since this origin against
+          // the view frozen here. Rounding per move against the origin lets
+          // sub-sample deltas accumulate; rounding each small dx separately
+          // would drop them forever when zoomed in.
+          panOrigin.current={x:event.clientX,view:viewRef.current};
+        }else{
+          panOrigin.current=null;
+          if(pointers.current.size===2){
+            const [a,b]=[...pointers.current.values()];
+            // The pinch scales the view frozen at pinch start by the unbounded
+            // ratio start/current, so direction reversals stay exact instead
+            // of sticking on rounded rolling increments.
+            pinch.current={distance:Math.hypot(a.x-b.x,a.y-b.y)||1,view:viewRef.current};
+          }
+        }
+      };
+      const onPointerMove=event=>{
+        if(!pointers.current.has(event.pointerId))return;
+        const svg=event.currentTarget;
+        const current={x:event.clientX,y:event.clientY};
+        pointers.current.set(event.pointerId,current);
+        if(pointers.current.size>=2){
+          if(pointers.current.size===2&&pinch.current){
+            const [a,b]=[...pointers.current.values()];
+            const distance=Math.hypot(a.x-b.x,a.y-b.y),rect=svg.getBoundingClientRect();
+            if(rect.width>0&&distance>0){
+              const baseline=pinch.current,fraction=((a.x+b.x)/2-rect.left)/rect.width;
+              setView(()=>trendZoomView(baseline.view,trendPinchFactor(baseline.distance,distance),fraction,total));
+            }
+          }
+          return;
+        }
+        if(pointers.current.size===1&&panOrigin.current){
+          // Snapshot everything the updater needs: React may run it after the
+          // pointer ends or the origin was reset, and an updater must not read
+          // mutable refs.
+          const origin=panOrigin.current,rect=svg.getBoundingClientRect();
+          if(rect.width>0){
+            const base=trendEffectiveView(origin.view,total);
+            const span=Math.max(1,base.end-base.start);
+            const delta=-((current.x-origin.x)*span)/rect.width;
+            setView(()=>trendPanView(origin.view,delta,total));
+          }
+        }
+      };
+      const onPointerEnd=event=>{
+        pointers.current.delete(event.pointerId);
+        if(pointers.current.size<2)pinch.current=null;
+        if(pointers.current.size===1){
+          // Re-baseline pan for the surviving pointer so it does not jump.
+          const [rest]=[...pointers.current.values()];
+          panOrigin.current={x:rest.x,view:viewRef.current};
+        }else if(pointers.current.size===0){
+          panOrigin.current=null;
+        }
+        const svg=event.currentTarget;
+        if(pointers.current.size===0&&svg.ownerDocument.activeElement!==svg)clearPointerMode(event);
+        try{if(svg.hasPointerCapture(event.pointerId))svg.releasePointerCapture(event.pointerId)}catch(_error){}
+      };
+      const onKeyDown=event=>{
+        if(pointers.current.size===0)clearPointerMode(event);
+        const panByKey=direction=>setView(current=>{
+          const base=trendEffectiveView(current,total),span=Math.max(1,base.end-base.start);
+          return trendPanView(current,direction*Math.max(1,Math.round(span/10)),total);
+        });
+        switch(event.key){
+          case 'ArrowLeft':event.preventDefault();panByKey(-1);break;
+          case 'ArrowRight':event.preventDefault();panByKey(1);break;
+          case '+':case '=':event.preventDefault();setView(current=>trendZoomView(current,.8,.5,total));break;
+          case '-':case '_':event.preventDefault();setView(current=>trendZoomView(current,1.25,.5,total));break;
+        }
+      };
+      // onLostPointerCapture also covers capture loss without up/cancel (element
+      // swap, UA reclaim); the cleanup is idempotent for the common paths.
+      return {attachSvg,onPointerDown,onPointerMove,onPointerUp:onPointerEnd,onPointerCancel:onPointerEnd,onLostPointerCapture:onPointerEnd,onKeyDown,onBlur:clearPointerMode};
+    }
+    function Chart({samples,blocks,capacity,ratio,t,gestures}) {
+      // Hover holds the pointer FRACTION, not a resolved sample index:
+      // zooming or panning the shared viewport re-derives the nearest sample
+      // on the next render, so the crosshair re-anchors instead of going
+      // stale, and updates can never rebuild the memoized geometry below.
+      const [hoverFraction,setHoverFraction]=React.useState(null);
+      // Plot geometry (scales, paths, grid, marks) is pure data derived from
+      // the visible window. Memoizing it means hovering, or a parent
+      // re-render that only swaps gesture handler identities, never
+      // recalculates the paths — only a real change of window, blocks,
+      // capacity or mode does.
+      const geometry=React.useMemo(()=>{
+        if(!samples.length)return null;
+        // A window whose cache-hit fields are all unreported keeps the grid,
+        // marks, gestures and hover mounted (only the ratio data path is
+        // skipped): unmounting the svg would kill an in-flight pointer
+        // capture and make it impossible to drag or pinch across the gap.
+        const noHit=ratio&&samples.every(s=>s.hit===null);
+        // Axis text lives in HTML at its actual CSS font size. SVG text would
+        // scale on phones while its fixed left gutter stays too narrow.
+        const W=1000,H=190,L=0,R=0,T=6,B=6;
+        // Peak input without a Math.max spread: a full-history window must
+        // neither build a huge argument list per rebuild nor risk the stack.
+        // The ratio axis stays exactly 1 (100%), never 1.04.
+        let peak=1;
+        if(!ratio){
+          for(const s of samples)if(valid(s.input)&&s.input>peak)peak=s.input;
+          if(valid(capacity)&&capacity>peak)peak=capacity;
+        }
+        const max=ratio?1:peak*1.04;
+        const x=i=>L+(W-L-R)*i/Math.max(1,samples.length-1), y=v=>H-B-(H-T-B)*Math.min(max,Math.max(0,v))/max;
+        const path=key=>{let open=false;return samples.map((s,i)=>{const v=s[key];if(!valid(v)){open=false;return ''}if(i>0&&(s.provider!==samples[i-1].provider||s.model!==samples[i-1].model))open=false;const cmd=open?'L':'M';open=true;return `${cmd}${x(i).toFixed(2)},${y(v).toFixed(2)}`}).join(' ')};
+        const cachedArea = () => {
+          const polygons = [];
+          let segment = [];
+          const close = () => {
+            if (segment.length) {
+              const first = segment[0], last = segment.at(-1);
+              polygons.push(`M${x(first.index)},${y(0)} ${segment.map(p=>`L${x(p.index)},${y(p.value)}`).join(' ')} L${x(last.index)},${y(0)} Z`);
+              segment = [];
+            }
+          };
+          samples.forEach((sample,index) => {
+            if (index > 0 && (sample.provider !== samples[index-1].provider || sample.model !== samples[index-1].model)) close();
+            if (!valid(sample.read)) { close(); return; }
+            segment.push({index,value:sample.read});
+          });
+          close();
+          return polygons.join(' ');
+        };
+        const marks=blocks.filter(b=>b.checkpointSeq!==null&&b.checkpointSeq>=samples[0].seq&&b.checkpointSeq<=samples.at(-1).seq);
+        const ticks=[1,.75,.5,.25,0].map(fraction=>max*fraction);
+        const children=ticks.map((value,i)=>h('line',{key:`g${i}`,className:'dcm-axis',x1:L,x2:W-R,y1:y(value),y2:y(value)}));
+        if(!ratio&&valid(capacity)&&capacity>0)children.push(h('line',{key:'cap',className:'dcm-fold',x1:L,x2:W-R,y1:y(capacity),y2:y(capacity)},h('title',null,`${t('capLegend')} ${fmt(capacity)}`)));
+        marks.forEach(b=>{const next=samples.findIndex(s=>s.seq>=b.checkpointSeq);const px=x(Math.max(0,next));children.push(h('line',{key:`m${b.id}`,className:'dcm-fold',x1:px,x2:px,y1:T,y2:H-B},h('title',null,`${t('foldLegend')} ${b.ref||b.id} · ${time(b.time)}`)))});
+        if(!ratio)children.push(h('path',{key:'cache',className:'dcm-cached',d:cachedArea()}));
+        if(!noHit)children.push(h('path',{key:'input',className:'dcm-input',d:path(ratio?'hit':'input')}));
+        if(!noHit&&samples.length===1){const v=ratio?samples[0].hit:samples[0].input;if(valid(v))children.push(h('circle',{key:'one',cx:x(0),cy:y(v),r:3,fill:'var(--dsw-alias-state-business-primary)'}))}
+        return {H,T,B,x,ticks,children,noHit};
+      },[samples,blocks,capacity,ratio,t]);
+      if(!geometry)return h('p',{className:'dcm-empty'},t('noSamples'));
+      // Hover is mouse-only and only while no button is held: the pan/pinch
+      // handlers own the pointer while buttons are down, so hover can never
+      // fight them. It reads one rect and does O(1) arithmetic per move.
+      const onHoverMove=event=>{
+        if(event.pointerType!=='mouse'||event.buttons!==0)return;
+        const rect=event.currentTarget.getBoundingClientRect();
+        if(!(rect.width>0))return;
+        setHoverFraction(trendClamp((event.clientX-rect.left)/rect.width,0,1));
+      };
+      const clearHover=()=>setHoverFraction(null);
+      // Composed handlers: gestures first (they own the pointer), hover after.
+      // A pointer down clears the hover so a pre-drag tooltip cannot linger
+      // over a drag or pinch.
+      const onChartPointerDown=event=>{gestures.onPointerDown(event);clearHover()};
+      const onChartPointerMove=event=>{gestures.onPointerMove(event);onHoverMove(event)};
+      const onChartPointerCancel=event=>{gestures.onPointerCancel(event);clearHover()};
+      const onChartPointerLost=event=>{gestures.onLostPointerCapture(event);clearHover()};
+      const svgProps=gestures?{
+        ref:gestures.attachSvg,tabIndex:0,onPointerDown:onChartPointerDown,
+        onPointerMove:onChartPointerMove,
+        onPointerUp:gestures.onPointerUp,
+        onPointerCancel:onChartPointerCancel,
+        onLostPointerCapture:onChartPointerLost,
+        onKeyDown:gestures.onKeyDown,onBlur:gestures.onBlur,
+        onPointerLeave:clearHover,
+      }:{onPointerMove:onHoverMove,onPointerLeave:clearHover};
+      // Bounded tooltip: the left half anchors at the left edge, the right
+      // half at the right edge, and max-inline-size:50% keeps it inside the
+      // plot. pointer-events:none means it can never intercept a gesture.
+      const hover=hoverFraction===null?null:trendHoverIndex(hoverFraction,samples.length);
+      const hovered=hover===null?null:samples[hover];
+      const cursor=hovered?h('line',{key:'cursor',className:'dcm-cursor',x1:geometry.x(hover),x2:geometry.x(hover),y1:geometry.T,y2:geometry.H-geometry.B}):null;
+      const tip=hovered?(()=>{
+        const xf=hoverFraction;
+        const anchor=xf<=.5?{left:`${(xf*100).toFixed(2)}%`}:{right:`${((1-xf)*100).toFixed(2)}%`};
+        const row=(label,value)=>h('div',{className:'dcm-tip-row'},h('span',{className:'dcm-tip-label'},label),h('span',{className:'dcm-tip-value'},value));
+        return h('div',{className:'dcm-tip',...anchor},
+          row(t('seq'),hovered.seq==null?'—':`#${hovered.seq}`),
+          row(t('time'),time(hovered.time)),
+          row(t('input'),exact(hovered.input)),
+          row(t('cache'),exact(hovered.read)),
+          row(t('sampleHit'),pct(hovered.hit)),
+          row(t('route'),`${hovered.provider??'—'}/${hovered.model??'—'}`));
+      })():null;
       return h('div',{className:'dcm-chart-block'},
         !ratio&&valid(capacity)&&capacity>0?h('p',{className:'dcm-chart-cap dcm-muted'},`${t('capLegend')} ${fmt(capacity)}`):null,
         h('div',{className:'dcm-chart-layout'},
-          h('div',{className:'dcm-yaxis','aria-hidden':true},ticks.map((value,i)=>h('span',{key:i},ratio?pct(value):fmt(value)))),
-          h('svg',{className:'dcm-chart',viewBox:`0 0 ${W} ${H}`,preserveAspectRatio:'none',role:'img','aria-label':t(ratio?'cacheTrend':'trend')},h('title',null,t(ratio?'cacheTrend':'trend')),children),
+          h('div',{className:'dcm-yaxis','aria-hidden':true},geometry.ticks.map((value,i)=>h('span',{key:i},ratio?pct(value):fmt(value)))),
+          // The plot wrapper is the tooltip's bounded coordinate space.
+          h('div',{className:'dcm-chart-plot'},
+            h('svg',{className:'dcm-chart',viewBox:'0 0 1000 190',preserveAspectRatio:'none',role:'img','aria-label':t(ratio?'cacheTrend':'trend'),...svgProps},h('title',null,t(ratio?'cacheTrend':'trend')),cursor?[...geometry.children,cursor]:geometry.children),
+            geometry.noHit?h('p',{className:'dcm-chart-nodata dcm-muted'},t('noCacheData')):null,
+            tip),
           h('div',{className:'dcm-chart-times'},h('time',null,time(samples[0].time)),h('time',null,time(samples.at(-1).time)))
         )
       );
@@ -211,7 +520,7 @@ window.__ModuleLoader__.load({
            React.useEffect(()=>{let live=true;const refresh=()=>{const read=++statusEpoch.current;void readAcpStatus().then(value=>{if(live&&read===statusEpoch.current)setRuntime(value)})};refresh();const off=ctx.remote?.$on?.('commands/change',refresh);const off2=ctx.on('connection/reset',refresh);return()=>{live=false;off?.();off2?.()}},[snapshot.revision]);
           const current={...ACP_DEFAULTS,...accepted};
            const showShortcuts=snapshot.value?.showAcpCommandShortcuts===true;
-          const draftBase=()=>({...current,showAcpCommandShortcuts:showShortcuts,coreOverridesText:JSON.stringify(current.coreOverrides??{},null,2),promptsText:JSON.stringify(current.prompts??{},null,2)});
+          const draftBase=()=>({...current,showAcpCommandShortcuts:showShortcuts,coreOverridesText:JSON.stringify(current.coreOverrides??{},null,2),promptsText:JSON.stringify(current.prompts??{},null,2),nudgeGrowthIntervalTokens:current.nudgeGrowthIntervalTokens==null?'':String(current.nudgeGrowthIntervalTokens),nudgeMessagesNormalText:typeof current.nudgeMessages?.normal==='string'?current.nudgeMessages.normal:'',nudgeMessagesEmergencyText:typeof current.nudgeMessages?.emergency==='string'?current.nudgeMessages.emergency:''});
           const local=draft??draftBase();
           const preset=Object.entries(PRESETS).find(([,values])=>values.every((value,i)=>value===[local.nudgeMinContextLimitPct,local.nudgeMaxContextLimitPct,local.nudgeEmergencyThresholdPct][i]))?.[0]??'custom'; const dirty=draft!==null;
 
@@ -223,8 +532,25 @@ window.__ModuleLoader__.load({
             if([local.nudgeMinContextLimitPct,local.nudgeMaxContextLimitPct,local.nudgeEmergencyThresholdPct,local.maxOverflowRetries].some(value=>value==='')||![min,max,emergency].every(n=>Number.isFinite(n)&&n>=0&&n<=1)||min>max||max>emergency||!Number.isInteger(retries)||retries<0){setMessage(t('acpInvalidNumber'));return}
             let coreOverrides,prompts;
             try{coreOverrides=JSON.parse(local.coreOverridesText||'{}');prompts=JSON.parse(local.promptsText||'{}');if(!coreOverrides||typeof coreOverrides!=='object'||Array.isArray(coreOverrides)||!prompts||typeof prompts!=='object'||Array.isArray(prompts))throw Error()}catch(_error){setMessage(t('acpInvalidJson'));return}
+            // Advanced nudge fields mirror acp/config.js: positive safe integer
+            // growth interval, plain-text messages (2000-char cap, blank equals
+            // deletion), and one source of truth per concern against the
+            // coreOverrides/prompts escape hatches.
+            const growthText=String(local.nudgeGrowthIntervalTokens??'').trim();let growth;
+            if(growthText!==''){growth=Number(growthText);if(!Number.isSafeInteger(growth)||growth<=0){setMessage(t('acpInvalidNumber'));return}}
+            const messagesNormal=String(local.nudgeMessagesNormalText??'').trim(),messagesEmergency=String(local.nudgeMessagesEmergencyText??'').trim();
+            if(messagesNormal.length>2000||messagesEmergency.length>2000){setMessage(t('acpNudgeMessagesTooLong'));return}
+            const nudgeMessages={...(messagesNormal?{normal:messagesNormal}:{}),...(messagesEmergency?{emergency:messagesEmergency}:{})};
+            const nudgeOverride=coreOverrides?.nudge;
+            if(growth!==undefined&&nudgeOverride&&typeof nudgeOverride==='object'&&!Array.isArray(nudgeOverride)&&['minGrowthFloor','minGrowthRatio'].some(key=>Object.hasOwn(nudgeOverride,key))){setMessage(t('acpGrowthConflict'));return}
+            const promptsNudge=prompts?.nudge;
+            for(const key of ['normal','emergency']){
+              if(nudgeMessages[key]&&promptsNudge&&typeof promptsNudge==='object'&&!Array.isArray(promptsNudge)&&Object.hasOwn(promptsNudge,key)){setMessage(t('acpMessagesConflict'));return}
+            }
             const value={...accepted,enabled:Boolean(local.enabled),nudgeMinContextLimitPct:min,nudgeMaxContextLimitPct:max,nudgeEmergencyThresholdPct:emergency,autoNudge:Boolean(local.autoNudge),autoTools:Boolean(local.autoTools),autoCommand:Boolean(local.autoCommand),autoModelContextLimit:Boolean(local.autoModelContextLimit),maxOverflowRetries:retries,coreOverrides,prompts};
             const limit=String(local.modelContextLimit??'').trim();if(limit!==''){const parsed=Number(limit);if(!Number.isSafeInteger(parsed)||parsed<=0){setMessage(t('acpInvalidNumber'));return}value.modelContextLimit=parsed}else delete value.modelContextLimit;
+            if(growth!==undefined)value.nudgeGrowthIntervalTokens=growth;else delete value.nudgeGrowthIntervalTokens;
+            if(Object.keys(nudgeMessages).length)value.nudgeMessages=nudgeMessages;else delete value.nudgeMessages;
             if(typeof draftRevision!=='number'){setMessage(t('acpUnavailable'));return}
             const shortcutValue=local.showAcpCommandShortcuts===true;
             const configured={...current,coreOverrides:current.coreOverrides??{},prompts:current.prompts??{}};
@@ -290,7 +616,7 @@ window.__ModuleLoader__.load({
               h('p',{className:'dcm-muted'},preset==='custom'?t('acpThresholds'):t(preset+'Help')),
               h('div',{className:'dcm-control-row'},number('nudgeMinContextLimitPct','Min','0.01','0','1'),number('nudgeMaxContextLimitPct','Max','0.01','0','1'),number('nudgeEmergencyThresholdPct','Emergency','0.01','0','1')),
 
-              h('details',null,h('summary',null,t('acpAdvanced')),h('p',{className:'dcm-note'},t('acpAdvancedWarning')),h('button',{type:'button',onClick:()=>stage(old=>({...old,autoNudge:true,autoTools:true,autoCommand:true,autoModelContextLimit:true,modelContextLimit:'',maxOverflowRetries:1,coreOverridesText:'{}',promptsText:'{}'}))},t('acpResetAdvanced')),h('div',{className:'dcm-control-row'},bool('autoNudge',t('acpAutoNudge')),bool('autoTools',t('acpAutoTools')),bool('autoCommand',t('acpAutoCommand')),bool('autoModelContextLimit',t('acpAutoModel'))),number('modelContextLimit',t('acpLimit'),'1','1'),number('maxOverflowRetries',t('acpRetries'),'1','0'), h('label',{className:'dcm-control dcm-control-stack'},h('span',null,t('acpCoreOverrides')),h('textarea',{value:local.coreOverridesText,onChange:e=>setField('coreOverridesText',e.target.value),rows:5,spellCheck:false})),h('label',{className:'dcm-control dcm-control-stack'},h('span',null,t('acpPrompts')),h('textarea',{value:local.promptsText,onChange:e=>setField('promptsText',e.target.value),rows:5,spellCheck:false})))
+              h('details',null,h('summary',null,t('acpAdvanced')),h('p',{className:'dcm-note'},t('acpAdvancedWarning')),h('button',{type:'button',onClick:()=>stage(old=>({...old,autoNudge:true,autoTools:true,autoCommand:true,autoModelContextLimit:true,modelContextLimit:'',maxOverflowRetries:1,coreOverridesText:'{}',promptsText:'{}',nudgeGrowthIntervalTokens:'',nudgeMessagesNormalText:'',nudgeMessagesEmergencyText:''}))},t('acpResetAdvanced')),h('div',{className:'dcm-control-row'},bool('autoNudge',t('acpAutoNudge')),bool('autoTools',t('acpAutoTools')),bool('autoCommand',t('acpAutoCommand')),bool('autoModelContextLimit',t('acpAutoModel'))),number('modelContextLimit',t('acpLimit'),'1','1'),number('maxOverflowRetries',t('acpRetries'),'1','0'),number('nudgeGrowthIntervalTokens',t('acpGrowthInterval'),'1','1'),h('p',{className:'dcm-muted'},t('acpGrowthIntervalHelp')),h('label',{className:'dcm-control dcm-control-stack'},h('span',null,t('acpNudgeMessagesNormal')),h('textarea',{value:local.nudgeMessagesNormalText,onChange:e=>setField('nudgeMessagesNormalText',e.target.value),rows:2,spellCheck:false,maxLength:2000})),h('label',{className:'dcm-control dcm-control-stack'},h('span',null,t('acpNudgeMessagesEmergency')),h('textarea',{value:local.nudgeMessagesEmergencyText,onChange:e=>setField('nudgeMessagesEmergencyText',e.target.value),rows:2,spellCheck:false,maxLength:2000})),h('p',{className:'dcm-muted'},t('acpNudgeMessagesHelp')), h('label',{className:'dcm-control dcm-control-stack'},h('span',null,t('acpCoreOverrides')),h('textarea',{value:local.coreOverridesText,onChange:e=>setField('coreOverridesText',e.target.value),rows:5,spellCheck:false})),h('label',{className:'dcm-control dcm-control-stack'},h('span',null,t('acpPrompts')),h('textarea',{value:local.promptsText,onChange:e=>setField('promptsText',e.target.value),rows:5,spellCheck:false})))
             ),
             h('div',{className:'dcm-bar'},h('span',{role:'status',className:message.includes('失败')||message.includes('failed')?'dcm-note':'dcm-muted'},message|| (dirty?t('acpDirty'):'')),h('div',null,h('button',{type:'button',disabled:!dirty||saving,onClick:()=>{setDraft(null);setDraftRevision(null);setMessage('')}},t('acpDiscard')),message===t('acpSaveFailed')&&typeof snapshot.revision==='number'?h('button',{type:'button',disabled:saving,onClick:()=>{setDraftRevision(snapshot.revision);setMessage('')}},t('acpRebase')):null,' ',h('button',{type:'button',disabled:!dirty||saving||!snapshot.writable,onClick:apply},saving?t('acpPending'):t('acpApply'))))
           ));
@@ -370,7 +696,7 @@ window.__ModuleLoader__.load({
           const state=props.useProjection('localContextMonitor');
           const pressure=props.useProjection('contextPressure');
           const totals=props.useProjection('tokenUsage');
-          const [range,setRange]=React.useState(600),[query,setQuery]=React.useState(''),[tier,setTier]=React.useState('all'),[limit,setLimit]=React.useState(50);
+          const [view,setView]=React.useState(null),[query,setQuery]=React.useState(''),[tier,setTier]=React.useState('all'),[limit,setLimit]=React.useState(50);
            const [dialogBlock,setDialogBlock]=React.useState(null);
            const [dialogStack,setDialogStack]=React.useState([]);
            const [summaryBlock,setSummaryBlock]=React.useState(null);
@@ -403,8 +729,13 @@ window.__ModuleLoader__.load({
              return()=>{backendRequest.current++;for(const off of offs)off?.();};
            },[refreshBackend,props.sessionId]);
            const shownBackend=backendPresentation(backend);
+           // One shared viewport for both trend charts; the hooks only write it.
+           // `null` follows the newest 600 samples until the user zooms or pans.
+           const total=state?state.samples.length:0;
+           const trendGestures=useTrendGestures(total,view,setView);
+           const cacheGestures=useTrendGestures(total,view,setView);
           if(!state)return h('div',{className:'dcm',ref:rootRef,role:'status'},h('style',null,css),h('div',{className:'dcm-inner'},h('h2',null,t('title')),h('p',null,t('noProjection'))));
-          const samples=state.samples.slice(-range),blocks=state.blocks,last=state.samples.at(-1);
+          const viewport=trendEffectiveView(view,total),samples=total>0?state.samples.slice(Math.max(0,viewport.start),Math.min(total-1,viewport.end)+1):[],blocks=state.blocks,last=state.samples.at(-1);
           const capacity=pressure?.contextWindow??state.contextWindow;
           const projected=pressure?.projectedTokens;
           const occupancy=valid(projected)&&valid(capacity)&&capacity>0?projected/capacity:null;
@@ -529,15 +860,15 @@ window.__ModuleLoader__.load({
                  h('button',{type:'button',onClick:refreshBackend},t('checkBackend')))),
             h('section',{className:'dcm-card'},h('div',{className:'dcm-grid'},stats.map(([key,value])=>h('div',{className:'dcm-stat',key},h('p',{className:'dcm-muted'},t(key)),h('div',{className:'dcm-value'},fmt(value))))),
               h('div',{className:'dcm-latest'},h('div',null,h('p',{className:'dcm-muted'},t('current')),h('div',{className:'dcm-value'},fmt(projected),' ',h('small',null,`/ ${fmt(capacity)}${occupancy!==null?` · ${pct(occupancy)}`:''}`)),h('div',{className:'dcm-meter','data-level':occupancy>=.85?'high':'normal',role:'meter','aria-label':t('current'),'aria-valuemin':0,'aria-valuemax':100,...(occupancy!==null?{'aria-valuenow':Math.min(100,occupancy*100)}:{})},h('span',{style:{width:occupancy===null?'0%':`${Math.min(100,occupancy*100)}%`}})),h('p',{className:'dcm-muted'},t('estimate'))),h('div',null,h('p',{className:'dcm-muted'},t('last')),h('div',{className:'dcm-value'},fmt(last?.input)),h('p',{className:'dcm-muted'},t('actual')),h('p',{className:'dcm-muted'},time(last?.time)))),h('p',{className:'dcm-muted dcm-spaced'},t('pressureNote')),h('p',{className:'dcm-muted'},t('historical'))),
-            h('section',{className:'dcm-card'},h('div',{className:'dcm-bar'},h('h3',null,t('trend')),h('label',null,h('span',{className:'dcm-muted'},`${t('range')} `),h('select',{value:range,onChange:e=>setRange(Number(e.target.value))},[60,180,600].map(n=>h('option',{key:n,value:n},t(`recent${n}`)))))),h(Chart,{samples,blocks,capacity,ratio:false,t}),h('div',{className:'dcm-legend'},['inputLegend','cacheLegend','foldLegend'].map((key,i)=>h('span',{key},h('i',{className:`dcm-dot ${i===1?'cache':i===2?'fold':''}`}),t(key)))),h('p',{className:'dcm-muted dcm-spaced'},t('sampleNote'))),
-            h('section',{className:'dcm-card'},h('div',{className:'dcm-bar'},h('h3',null,t('cacheTrend')),h('span',{className:'dcm-tag'},`${t('hit')} ${pct(hit)}`)),h(Chart,{samples,blocks,ratio:true,t}),h('p',{className:'dcm-muted'},t('ratioNote')),
+            h('section',{className:'dcm-card'},h('div',{className:'dcm-bar'},h('h3',null,t('trend')),h('span',{className:'dcm-tag'},`${t('windowCount')}${samples.length} / ${total} ${t('samplesUnit')}`),h('button',{type:'button',disabled:view===null,onClick:()=>setView(null)},t('resetView'))),h(Chart,{samples,blocks,capacity,ratio:false,t,gestures:trendGestures}),h('div',{className:'dcm-legend'},['inputLegend','cacheLegend','foldLegend'].map((key,i)=>h('span',{key},h('i',{className:`dcm-dot ${i===1?'cache':i===2?'fold':''}`}),t(key)))),h('p',{className:'dcm-muted'},t('viewportHint')),h('p',{className:'dcm-muted dcm-spaced'},t('sampleNote'))),
+            h('section',{className:'dcm-card'},h('div',{className:'dcm-bar'},h('h3',null,t('cacheTrend')),h('span',{className:'dcm-tag'},`${t('hit')} ${pct(hit)}`)),h(Chart,{samples,blocks,ratio:true,t,gestures:cacheGestures}),h('p',{className:'dcm-muted'},t('ratioNote')),
               h('details',{className:'dcm-spaced'},h('summary',null,t('trendData')),h('div',{className:'dcm-tablewrap'},h('table',null,h('thead',null,h('tr',null,['seq','time','input','cache','sampleHit','route'].map(k=>h('th',{key:k,scope:'col'},t(k))))),h('tbody',null,samples.slice(-50).reverse().map(s=>h('tr',{key:s.seq},h('td',null,s.seq),h('td',null,time(s.time)),h('td',null,fmt(s.input)),h('td',null,fmt(s.read)),h('td',null,pct(s.hit)),h('td',null,`${s.provider??'—'}/${s.model??'—'}`)))))))),
             h('section',{className:'dcm-card'},h('div',{className:'dcm-bar'},h('h3',null,t('structure')),h('span',{className:'dcm-muted'},`${t('records')}: ${state.blockCount}`)),
               h('div',{className:'dcm-tiers'},[1,2,3].map(n=>h('span',{className:'dcm-tag',key:n},`T${n} · ${blocks.filter(b=>b.tier===n).length}`)),h('span',{className:'dcm-muted'},`${t('resident')}: ${blocks.filter(b=>b.status==='resident').length}`)),
               state.malformedLedgers>0?h('p',{className:'dcm-note'},t('unknownLedger')):null,
               blockBody,
               h('p',{className:'dcm-muted dcm-spaced'},t('sizeNote'))),
-            state.droppedSamples||state.droppedBlocks?h('p',{className:'dcm-note'},t('partial')):null,
+            state.droppedBlocks>0?h('p',{className:'dcm-note'},t('partial')):null,
             h('details',{className:'dcm-card'},h('summary',null,t('method')),h('p',null,t('methodText'))),
             lineageDialog,
             summaryDialog

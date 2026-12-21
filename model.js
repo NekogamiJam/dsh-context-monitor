@@ -1,13 +1,12 @@
 // Pure JSON projection. Never imports billion-context-dsh, opens a session, or changes requests.
 export const KEY = 'localContextMonitor';
-export const MAX_SAMPLES = 600;
 export const MAX_BLOCKS = 400;
 // Summary bodies are carried for the on-click reader only. They stay bounded so
 // the projection payload and its session-list cost cannot grow without limit.
 export const MAX_SUMMARY_CHARS = 4000;
 const number = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const string = (value, max = 160) => typeof value === 'string' ? value.slice(0, max) : null;
-export const initialState = () => ({ provider: null, model: null, contextWindow: null, samples: [], blocks: [], sampleCount: 0, blockCount: 0, droppedSamples: 0, droppedBlocks: 0, malformedLedgers: 0 });
+export const initialState = () => ({ provider: null, model: null, contextWindow: null, samples: [], blocks: [], sampleCount: 0, blockCount: 0, droppedBlocks: 0, malformedLedgers: 0 });
 
 export function readLedger(raw) {
   if (!Array.isArray(raw)) return null;
@@ -63,8 +62,7 @@ export function fold(state, event) {
       // A repeated assembled outcome for the same step replaces its visible sample.
       const same = previous && turn !== null && step !== null && previous.turn === turn && previous.step === step;
       const samples = same ? [...state.samples.slice(0, -1), sample] : [...state.samples, sample];
-      const excess = Math.max(0, samples.length - MAX_SAMPLES);
-      return { ...state, samples: samples.slice(-MAX_SAMPLES), sampleCount: state.sampleCount + (same ? 0 : 1), droppedSamples: state.droppedSamples + excess };
+      return { ...state, samples, sampleCount: samples.length };
     }
     case 'compaction/summary': {
       const id = string(data.compactionId);

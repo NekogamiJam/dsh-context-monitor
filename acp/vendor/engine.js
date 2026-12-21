@@ -9786,6 +9786,10 @@ function kernelConfigFor(input) {
   if (input.nudgeMinContextLimitPct !== void 0) nudgePatch.minContextLimitPct = input.nudgeMinContextLimitPct;
   if (input.nudgeMaxContextLimitPct !== void 0) nudgePatch.maxContextLimitPct = input.nudgeMaxContextLimitPct;
   if (input.nudgeEmergencyThresholdPct !== void 0) nudgePatch.emergencyThresholdPct = input.nudgeEmergencyThresholdPct;
+  if (input.nudgeGrowthIntervalTokens !== void 0) {
+    nudgePatch.minGrowthFloor = input.nudgeGrowthIntervalTokens;
+    nudgePatch.minGrowthRatio = 0;
+  }
   const overrides = { ...input.coreOverrides };
   if (Object.keys(nudgePatch).length > 0 || input.coreOverrides?.nudge) {
     overrides.nudge = {
@@ -9799,6 +9803,233 @@ function kernelConfigFor(input) {
 
 // src/nudge.ts
 import { createUserMessage as createUserMessage2 } from "@deepseek-ai/dsh-llm";
+
+// src/pressure-calibration.ts
+import { isDeepStrictEqual } from "util";
+
+// src/window.ts
+var DEFAULT_CONTEXT_WINDOW = 128e3;
+function windowSourceLabel(window) {
+  if (window.source === "explicit") return "configured";
+  if (window.source === "projection") {
+    return `session projection current route (auto-refreshes on model switch)`;
+  }
+  if (window.source === "auto") {
+    return `auto-detected from ${window.provider ?? "?"}/${window.model ?? "?"}`;
+  }
+  if (window.probeFailed === true) return "default (auto-detection failed \u2014 see /acp-prune config)";
+  return "default (auto-detection unavailable)";
+}
+function projectedContextWindow(agent, route) {
+  if (route !== void 0) {
+    const recorded = liveRoute(agent);
+    if (recorded === null || recorded.provider !== route.provider || recorded.model !== route.model) return null;
+  }
+  const projections = agent.ctx?.get?.("sessionProjections");
+  const window = projections?.snapshot?.(agent.session)?.values?.contextPressure?.contextWindow;
+  if (typeof window === "number" && Number.isInteger(window) && window > 0) return window;
+  return null;
+}
+function liveRoute(agent) {
+  let rc;
+  try {
+    rc = agent.session.requestContext();
+  } catch {
+    return null;
+  }
+  if (rc === void 0 || rc === null) return null;
+  const { provider, model } = rc;
+  if (typeof provider !== "string" || provider === "") return null;
+  if (typeof model !== "string" || model === "") return null;
+  return { provider, model };
+}
+function selectedRoute(agent) {
+  try {
+    const selected = agent.model?.current?.();
+    if (typeof selected?.provider === "string" && selected.provider !== "" && typeof selected.model === "string" && selected.model !== "") {
+      return { provider: selected.provider, model: selected.model };
+    }
+  } catch {
+  }
+  return null;
+}
+function routeFor(agent) {
+  const live = liveRoute(agent);
+  return {
+    provider: live?.provider ?? agent.options.provider ?? "",
+    model: live?.model ?? agent.options.model ?? ""
+  };
+}
+async function probeModelWindow(agent, provider, model) {
+  const llm = agent.ctx?.get?.("llm");
+  if (llm?.resolveModelInfo === void 0) return { contextWindow: null, outputReservation: null };
+  try {
+    const info = await llm.resolveModelInfo(provider, model);
+    const window = info?.context?.contextWindow;
+    const cap = info?.defaultMaxTokens;
+    return {
+      contextWindow: typeof window === "number" && Number.isInteger(window) && window > 0 ? window : null,
+      outputReservation: typeof cap === "number" && Number.isInteger(cap) && cap > 0 ? cap : null
+    };
+  } catch {
+    return { contextWindow: null, outputReservation: null };
+  }
+}
+async function detectContextWindow(agent, provider, model) {
+  return (await probeModelWindow(agent, provider, model)).contextWindow;
+}
+
+// src/pressure-calibration.ts
+var matches = (a, b) => a != null && b != null && a.provider === b.provider && a.model === b.model;
+var sameHeader = (a, b) => a === b || isDeepStrictEqual(a, b);
+var validCount = (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+function billedInput(usage) {
+  if (usage === void 0 || !validCount(usage.inputTokens)) return void 0;
+  const read = usage.cacheReadTokens ?? 0;
+  const write = usage.cacheWriteTokens ?? 0;
+  if (!validCount(read) || !validCount(write)) return void 0;
+  const sum = usage.inputTokens + read + write;
+  return validCount(sum) && sum > 0 ? sum : void 0;
+}
+function nextPressureAnchor(previous, stamp, input) {
+  const seed = { ...stamp, input, trainingSurface: stamp.surface, trainingInput: input };
+  if (!previous || !matches(previous.route, stamp.route) || !sameHeader(previous.header, stamp.header)) return seed;
+  const delta = stamp.surface - previous.trainingSurface;
+  const predicted = previous.input + (previous.ratio ?? 1) * (stamp.surface - previous.surface);
+  if (predicted > 2e3 && (input < predicted / 4 || input > predicted * 4)) return void 0;
+  if (Math.abs(delta) < 512) return { ...previous, ...stamp, input };
+  const point = (input - previous.trainingInput) / delta;
+  if (!Number.isFinite(point) || point < 0.25 || point > 4) {
+    return { ...seed, ratio: previous.ratio };
+  }
+  return { ...seed, ratio: previous.ratio === void 0 ? point : 0.7 * previous.ratio + 0.3 * point };
+}
+function calibratedTokens(anchor, surface) {
+  if (anchor.ratio === void 0) return void 0;
+  const value = Math.round(anchor.input + anchor.ratio * (surface - anchor.surface));
+  return validCount(value) && value > 0 ? value : void 0;
+}
+var PressureCalibration = class {
+  pending = /* @__PURE__ */ new WeakMap();
+  anchors = /* @__PURE__ */ new WeakMap();
+  owners = /* @__PURE__ */ new WeakMap();
+  prices = /* @__PURE__ */ new WeakMap();
+  clear(agent) {
+    this.pending.delete(agent);
+    this.anchors.delete(agent);
+  }
+  // Invalidate at selection time, before request/context catches up. This also
+  // handles A → B → A without a request (or a pressure read) in between.
+  select(session, route) {
+    const owner = this.owners.get(session);
+    if (!owner) return;
+    const pending = this.pending.get(owner);
+    const anchor = this.anchors.get(owner);
+    if (pending && !matches(pending.route, route) || anchor && !matches(anchor.route, route)) this.clear(owner);
+  }
+  price(message) {
+    const cached = this.prices.get(message);
+    if (cached !== void 0) return cached;
+    let total = 4;
+    for (const block of message.content) {
+      if (block.type === "image" || block.type === "file") {
+        this.prices.set(message, null);
+        return null;
+      }
+      let text;
+      if (block.type === "text" || block.type === "reasoning") text = block.text;
+      else if (block.type === "tool-call") text = `${block.name}
+${block.arguments}`;
+      else text = JSON.stringify(block);
+      total += 4 + defaultCountTokens(text);
+    }
+    this.prices.set(message, total);
+    return total;
+  }
+  surface(agent, extra = []) {
+    let total = 0;
+    for (const list of [agent.session.deriveMessages(), extra]) {
+      for (const message of list) {
+        const price = this.price(message);
+        if (price === null) return void 0;
+        total += price;
+      }
+    }
+    return total;
+  }
+  observe(agent, frame) {
+    if (frame.type === "chunk") return;
+    try {
+      if (frame.type === "start") {
+        const owner = this.owners.get(agent.session);
+        if (owner && owner !== agent) this.clear(owner);
+        this.owners.set(agent.session, agent);
+        this.pending.delete(agent);
+        const route = liveRoute(agent);
+        const selected2 = selectedRoute(agent);
+        if (!route || selected2 && !matches(selected2, route)) {
+          this.clear(agent);
+          return;
+        }
+        const header = agent.session.requestHeader();
+        const prev = this.anchors.get(agent);
+        if (prev && (!matches(prev.route, route) || !sameHeader(prev.header, header))) this.anchors.delete(agent);
+        const surface = this.surface(agent);
+        if (header && surface !== void 0) {
+          this.pending.set(agent, { route, header, surface, attemptId: frame.attemptId, turn: frame.turn, step: frame.step });
+        } else {
+          this.anchors.delete(agent);
+        }
+        return;
+      }
+      const start = this.pending.get(agent);
+      if (!start || start.attemptId !== frame.attemptId) return;
+      this.pending.delete(agent);
+      if (frame.outcome.kind !== "committed" || frame.outcome.eventType !== "assistant/message") {
+        this.anchors.delete(agent);
+        return;
+      }
+      const event = eventAtOf(agent.session, frame.outcome.seq);
+      const selected = selectedRoute(agent);
+      if (event?.type !== "assistant/message" || event.data.interrupted || event.data.turn !== start.turn || event.data.step !== start.step || !matches(event.data.message.source, start.route) || selected && !matches(selected, start.route) || !matches(liveRoute(agent), start.route) || agent.session.requestHeader() !== start.header) {
+        this.anchors.delete(agent);
+        return;
+      }
+      const input = billedInput(event.data.usage);
+      const anchor = input === void 0 ? void 0 : nextPressureAnchor(this.anchors.get(agent), start, input);
+      if (anchor) this.anchors.set(agent, anchor);
+      else this.anchors.delete(agent);
+    } catch {
+      this.clear(agent);
+    }
+  }
+  read(agent, selection, extra = []) {
+    try {
+      const selected = selectedRoute(agent);
+      if (selected) this.select(agent.session, selected);
+      const anchor = this.anchors.get(agent);
+      const live = liveRoute(agent);
+      const route = selection ?? selected ?? live;
+      if (!anchor || !matches(anchor.route, route) || !matches(anchor.route, live) || !sameHeader(agent.session.requestHeader(), anchor.header)) return void 0;
+      if (anchor.ratio === void 0) return void 0;
+      const surface = this.surface(agent, extra);
+      const tokens = surface === void 0 ? void 0 : calibratedTokens(anchor, surface);
+      return tokens === void 0 ? void 0 : { tokens, source: "calibrated", lastInput: anchor.input };
+    } catch {
+      return void 0;
+    }
+  }
+};
+function pressurePercentage(reading, window) {
+  if (window.source === "default" || !Number.isFinite(window.limit) || window.limit <= 0) return "unknown";
+  return `${Math.round(100 * reading.tokens / window.limit)}%`;
+}
+function pressureLine(reading, window, label = "Estimated input occupancy") {
+  const pct2 = pressurePercentage(reading, window);
+  const budget = pct2 === "unknown" ? `input budget unknown` : `${window.limit.toLocaleString("en-US")} tokens available (${pct2})`;
+  const sample = reading.lastInput === void 0 ? "" : `; last settled input ${reading.lastInput.toLocaleString("en-US")} tokens`;
+  return `${label}: ${reading.tokens.toLocaleString("en-US")} / ${budget} [${reading.source}]${sample}.`;
+}
 
 // src/prompts.ts
 var NUDGE_ALLOWED = {
@@ -9945,14 +10176,28 @@ function stripNudgeGuidance(text) {
   for (const block of GUIDANCE_BLOCKS) out = out.split(block).join("");
   return out.replace(/\n{3,}/g, "\n\n").trim();
 }
+function readPressure(agent, coreMessages, calibration, selection = selectedRoute(agent), extra = []) {
+  const calibrated = calibration?.read(agent, selection ?? void 0, extra);
+  if (calibrated !== void 0) return calibrated;
+  const route = liveRoute(agent);
+  const routeChanged = selection !== null && (route?.provider !== selection.provider || route?.model !== selection.model);
+  const extraTokens = extra.reduce((sum, message) => sum + message.content.reduce((n, block) => n + (block.type === "text" ? defaultCountTokens(block.text) + 4 : 0), 4), 0);
+  try {
+    const projections = agent.ctx?.get?.("sessionProjections");
+    const projected = !routeChanged ? projections?.snapshot?.(agent.session)?.values?.contextPressure?.projectedTokens : void 0;
+    if (typeof projected === "number" && Number.isFinite(projected) && projected > 0) return { tokens: projected + extraTokens, source: "host projection" };
+  } catch {
+  }
+  try {
+    const meter = agent.ctx?.get?.("tokenMeter");
+    const surface = meter?.measure?.(agent.session)?.surfaceTokens;
+    if (typeof surface === "number" && Number.isFinite(surface) && surface > 0) return { tokens: surface + extraTokens, source: "local estimate" };
+  } catch {
+  }
+  return { tokens: extraTokens + coreMessages.reduce((sum, message) => sum + defaultCountTokens(message.text ?? ""), 0), source: "local estimate" };
+}
 function resolveTokenCount(agent, coreMessages) {
-  const projections = agent.ctx?.get?.("sessionProjections");
-  const projected = projections?.snapshot?.(agent.session)?.values?.contextPressure?.projectedTokens;
-  if (typeof projected === "number" && projected > 0) return projected;
-  const meter = agent.ctx?.get?.("tokenMeter");
-  const surface = meter?.measure?.(agent.session)?.surfaceTokens;
-  if (typeof surface === "number" && surface > 0) return surface;
-  return coreMessages.reduce((sum, message) => sum + defaultCountTokens(message.text ?? ""), 0);
+  return readPressure(agent, coreMessages).tokens;
 }
 function kernelRangeViewOf(nudge, state) {
   return { ranges: nudge.compressibleRanges ?? [], refs: state.messageRefs };
@@ -9998,9 +10243,6 @@ function rangeTable(session, kernelView, prompts = DEFAULT_RESOLVED, mediaPriceO
     prompts.rangeTable.footer
   ].join("\n");
 }
-function measuredTokenCount(agent, coreMessages) {
-  return resolveTokenCount(agent, coreMessages);
-}
 function computeSurfaceBreakdown(state, messages, total, growth) {
   let system = 0;
   let tool = 0;
@@ -10025,13 +10267,14 @@ function computeSurfaceBreakdown(state, messages, total, growth) {
   return { system, tool, summaries, code, text, total, growth };
 }
 var EMERGENCY_NUDGE_MAX_PER_TURN = 3;
-function buildNudge(agent, env, lastNudgeTurn, emergencyNudges, onEmergencyCapHit) {
+function buildNudge(agent, env, lastNudgeTurn, emergencyNudges, onEmergencyCapHit, context) {
   const session = agent.session;
   const state = env.store.stateFor(session);
   const coreMessages = allLogMessages(session);
   const surfaceEvents = surfaceEventsOf(session);
   const surfaceMessages = eventsToCoreMessages(surfaceEvents);
-  const tokenCount = measuredTokenCount(agent, surfaceMessages);
+  const reading = readPressure(agent, surfaceMessages, env.calibration, context?.selection, context?.pending);
+  const tokenCount = reading.tokens;
   const config = kernelConfigFor(env);
   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount });
   env.store.set(session, turn.state);
@@ -10067,8 +10310,14 @@ function buildNudge(agent, env, lastNudgeTurn, emergencyNudges, onEmergencyCapHi
     env.prompts,
     mediaPriceOf
   );
+  const wording = emergency ? env.nudgeMessages?.emergency : env.nudgeMessages?.normal;
+  const recommendation = wording ?? (emergency ? "Compress now if safe ranges are available. Strongly prefer a few large, already-consumed ranges in one batch so the estimated occupied context drops substantially and leaves headroom. Keep material still needed verbatim; if no large safe ranges remain, do not force a low-yield fold." : "Strongly prefer a few large, already-consumed ranges in one batch. Aim for a substantial drop in estimated occupied context and leave headroom for the next work; do not stop at a token-sized cleanup if larger safe ranges are available. Keep material still needed verbatim.");
+  const feedback = pressureLine(reading, context?.window ?? { source: "explicit", limit: env.modelContextLimit });
   const message = createUserMessage2({
-    content: [{ type: "text", text }],
+    content: [{ type: "text", text: `${text}
+
+${feedback}
+${recommendation}` }],
     // V4 producer kind (issue #163): DSH ≥0.1.7's V4 admission rejects the
     // legacy wrapper shape `{ kind: 'plugin', plugin: … }` outright (a wedged
     // batch fails the NEXT turn with "format v4 message requires a
@@ -10193,78 +10442,6 @@ function renderNudgeFromTemplates(nudge, emergency, session, kernelView, prompts
   }
   if (prompts.nudge.tip !== "") parts.push("", CONTENT_FORM_NOTE, "", prompts.nudge.tip);
   return stripNudgeGuidance(parts.join("\n"));
-}
-
-// src/window.ts
-var DEFAULT_CONTEXT_WINDOW = 128e3;
-function windowSourceLabel(window) {
-  if (window.source === "explicit") return "configured";
-  if (window.source === "projection") {
-    return `session projection current route (auto-refreshes on model switch)`;
-  }
-  if (window.source === "auto") {
-    return `auto-detected from ${window.provider ?? "?"}/${window.model ?? "?"}`;
-  }
-  if (window.probeFailed === true) return "default (auto-detection failed \u2014 see /acp-prune config)";
-  return "default (auto-detection unavailable)";
-}
-function projectedContextWindow(agent, route) {
-  if (route !== void 0) {
-    const recorded = liveRoute(agent);
-    if (recorded === null || recorded.provider !== route.provider || recorded.model !== route.model) return null;
-  }
-  const projections = agent.ctx?.get?.("sessionProjections");
-  const window = projections?.snapshot?.(agent.session)?.values?.contextPressure?.contextWindow;
-  if (typeof window === "number" && Number.isInteger(window) && window > 0) return window;
-  return null;
-}
-function liveRoute(agent) {
-  let rc;
-  try {
-    rc = agent.session.requestContext();
-  } catch {
-    return null;
-  }
-  if (rc === void 0 || rc === null) return null;
-  const { provider, model } = rc;
-  if (typeof provider !== "string" || provider === "") return null;
-  if (typeof model !== "string" || model === "") return null;
-  return { provider, model };
-}
-function selectedRoute(agent) {
-  try {
-    const selected = agent.model?.current?.();
-    if (typeof selected?.provider === "string" && selected.provider !== "" && typeof selected.model === "string" && selected.model !== "") {
-      return { provider: selected.provider, model: selected.model };
-    }
-  } catch {
-  }
-  return null;
-}
-function routeFor(agent) {
-  const live = liveRoute(agent);
-  return {
-    provider: live?.provider ?? agent.options.provider ?? "",
-    model: live?.model ?? agent.options.model ?? ""
-  };
-}
-async function probeModelWindow(agent, provider, model) {
-  const llm = agent.ctx?.get?.("llm");
-  if (llm?.resolveModelInfo === void 0) return { contextWindow: null, outputReservation: null };
-  try {
-    const info = await llm.resolveModelInfo(provider, model);
-    const window = info?.context?.contextWindow;
-    const cap = info?.defaultMaxTokens;
-    return {
-      contextWindow: typeof window === "number" && Number.isInteger(window) && window > 0 ? window : null,
-      outputReservation: typeof cap === "number" && Number.isInteger(cap) && cap > 0 ? cap : null
-    };
-  } catch {
-    return { contextWindow: null, outputReservation: null };
-  }
-}
-async function detectContextWindow(agent, provider, model) {
-  return (await probeModelWindow(agent, provider, model)).contextWindow;
 }
 
 // src/tools.ts
@@ -10529,7 +10706,8 @@ async function handleCompress(env, args, exec) {
   const state = env.store.stateFor(session);
   const coreMessages = allLogMessages(session);
   const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session));
-  const tokenCount = resolveTokenCount(agent, surfaceMessages);
+  const reading = readPressure(agent, surfaceMessages, env.calibration);
+  const tokenCount = reading.tokens;
   const window = await resolveEffectiveWindow(env, agent);
   const config = kernelConfigFor({ ...env, modelContextLimit: window.limit });
   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount });
@@ -10887,7 +11065,8 @@ async function handleStatus(env, rawArgs, exec) {
   const toolNames = buildToolCallIndex(surface);
   const coreMessages = allLogMessages(session);
   const surfaceMessages = eventsToCoreMessages(surface, toolNames);
-  const tokenCount = resolveTokenCount(agent, surfaceMessages);
+  const reading = readPressure(agent, surfaceMessages, env.calibration);
+  const tokenCount = reading.tokens;
   const window = await resolveEffectiveWindow(env, agent);
   const config = kernelConfigFor({ ...env, modelContextLimit: window.limit });
   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount });
@@ -10896,7 +11075,7 @@ async function handleStatus(env, rawArgs, exec) {
     toolNames
   );
   const report = buildStatusReport(turn.state, statusMessages, defaultCountTokens, args);
-  const lines = [report];
+  const lines = [pressureLine(reading, window), "", report];
   if (args.scope === void 0) {
     const nudge = turn.nudge;
     if (nudge !== void 0) {
@@ -10923,6 +11102,16 @@ async function handleStatus(env, rawArgs, exec) {
   }
   return { text: lines.join("\n") };
 }
+function livePressure(env, agent) {
+  return readPressure(agent, eventsToCoreMessages(surfaceEventsOf(agent.session)), env.calibration);
+}
+function toolPressureLine(env, agent, window, label) {
+  try {
+    return pressureLine(livePressure(env, agent), window, label);
+  } catch {
+    return `${label ?? "Estimated input occupancy"}: unknown.`;
+  }
+}
 function makeTools(env) {
   const prompts = env.prompts ?? DEFAULT_RESOLVED;
   return [
@@ -10932,7 +11121,16 @@ function makeTools(env) {
       parameters: compressParameters,
       output: textOutput(),
       async execute(args, exec) {
-        return runRequiredOperation(env.runtime, "compress", () => handleCompress(env, args, exec));
+        return runRequiredOperation(env.runtime, "compress", async () => {
+          const agent = requireAgent(exec);
+          const window = await resolveEffectiveWindow(env, agent);
+          const before = livePressure(env, agent);
+          const result = await handleCompress(env, args, exec);
+          const after = toolPressureLine(env, agent, window, "Estimated input occupancy after this call");
+          return { text: `${result.text}
+
+${after} Before this call: ${pressurePercentage(before, window)}.` };
+        });
       }
     }),
     defineTool({
@@ -10941,7 +11139,15 @@ function makeTools(env) {
       parameters: decompressParameters,
       output: textOutput(),
       execute(args, exec) {
-        return runRequiredOperation(env.runtime, "read", () => handleDecompress(env, args, exec));
+        return runRequiredOperation(env.runtime, "read", async () => {
+          const agent = requireAgent(exec);
+          const window = await resolveEffectiveWindow(env, agent);
+          const result = handleDecompress(env, args, exec);
+          const before = toolPressureLine(env, agent, window, "Estimated input occupancy before this recall output");
+          return { text: `${before}
+
+${result.text}` };
+        });
       }
     }),
     defineTool({
@@ -11165,7 +11371,8 @@ async function statusText(env, agent) {
   const totalTokens = ledger.reduce((sum, block) => sum + block.shadowedTokenCount, 0);
   const coreMessages = allLogMessages(session);
   const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session));
-  const estimated = resolveTokenCount(agent, surfaceMessages);
+  const reading = readPressure(agent, surfaceMessages, env.calibration);
+  const estimated = reading.tokens;
   const window = await resolveEffectiveWindow(env, agent);
   const limit = window.limit;
   const windowLine = window.rawLimit !== void 0 && window.outputReserved !== void 0 ? `  context window: ${limit} (raw ${window.rawLimit} \u2212 ${window.outputReserved} output reservation; ${windowSourceLabel(window)})` : `  context window: ${limit} (${windowSourceLabel(window)})`;
@@ -11173,7 +11380,7 @@ async function statusText(env, agent) {
     `ACP status \u2014 session ${session.id}`,
     `  blocks: ${ledger.length}`,
     `  tokens compressed: ${totalTokens}`,
-    `  estimated context: ${estimated} / ${limit} (${Math.round(estimated / limit * 100)}%)`,
+    `  ${pressureLine(reading, window, "estimated context")}`,
     windowLine
   ];
   if (env.preset !== void 0) {
@@ -11451,6 +11658,9 @@ function validateAcpConfig(config) {
 function validateAdvancedConfig(config) {
   config = { ...config, ...liveSettingsFromRefs(filterSettingsEntry(config)) };
   const resolved = validateAcpConfig(config);
+  if (config.nudgeGrowthIntervalTokens !== void 0 && (!Number.isSafeInteger(config.nudgeGrowthIntervalTokens) || config.nudgeGrowthIntervalTokens <= 0)) {
+    throw new TypeError("nudgeGrowthIntervalTokens must be a positive safe integer");
+  }
   resolvePrompts2(config.prompts);
   if (config.modelContextLimit !== void 0 && (!Number.isInteger(config.modelContextLimit) || config.modelContextLimit <= 0)) {
     throw new TypeError("modelContextLimit must be a positive integer");
@@ -11498,6 +11708,7 @@ function validateAdvancedConfig(config) {
     nudgeMinContextLimitPct: config.nudgeMinContextLimitPct,
     nudgeMaxContextLimitPct: config.nudgeMaxContextLimitPct,
     nudgeEmergencyThresholdPct: config.nudgeEmergencyThresholdPct,
+    nudgeGrowthIntervalTokens: config.nudgeGrowthIntervalTokens,
     coreOverrides: config.coreOverrides
   });
   const errors = validateConfig(kernelConfig);
@@ -11711,10 +11922,16 @@ var AcpCompactionEngine = class extends CompactionEngine {
       preset: this.config.preset,
       windowFor: (agent) => this.windowFor(agent),
       prompts: this.prompts,
+      nudgeMessages: this.config.nudgeMessages,
+      nudgeGrowthIntervalTokens: this.config.nudgeGrowthIntervalTokens,
+      calibration: new PressureCalibration(),
       compressCallIdsToHide: this.compressCallIdsToHide,
       settingsCommand: this.settingsCommand
     };
     this.env = env;
+    ctx.on("agent/assistant-stream", ({ agent, frame }) => {
+      if (frame.type !== "chunk") env.calibration?.observe(agent, frame);
+    });
     if (this.config.autoTools) {
       const tools = ctx.get("tools");
       if (tools !== void 0) {
@@ -11752,6 +11969,7 @@ var AcpCompactionEngine = class extends CompactionEngine {
       }
     }
     ctx.on("session/event", (session, event) => {
+      if (event.type === "model/selection") env.calibration?.select(session, event.data);
       if (event.type === "assistant/message") {
         const overflowAgent = this.overflowSessions.get(session);
         if (overflowAgent !== void 0) {
@@ -11796,6 +12014,7 @@ var AcpCompactionEngine = class extends CompactionEngine {
     });
     ctx.on("agent/pre-step", async (payload, next) => {
       const session = payload.agent.session;
+      env.calibration?.select(session, payload.modelSelection);
       const prepared = await this.runOperation("compress", () => {
         this.store.stateFor(session);
         const pending = pendingCompressPairHides.get(session);
@@ -11826,7 +12045,8 @@ var AcpCompactionEngine = class extends CompactionEngine {
             ctx.logger.warn(
               `billion-context-dsh: emergency nudge suppressed \u2014 per-turn budget of ${EMERGENCY_NUDGE_MAX_PER_TURN} spent (session ${payload.agent.session.id}); pressure is still above the emergency threshold`
             );
-          }
+          },
+          { window, selection: payload.modelSelection, pending: decision.messages }
         );
       });
       if (outcome === null) return decision;
@@ -12034,7 +12254,7 @@ var AcpCompactionEngine = class extends CompactionEngine {
     const state = this.store.stateFor(session);
     const coreMessages = allLogMessages(session);
     const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session));
-    const tokenCount = resolveTokenCount(agent, surfaceMessages);
+    const tokenCount = readPressure(agent, surfaceMessages, this.env.calibration, routeFor(agent)).tokens;
     const window = await this.windowFor(agent, routeFor(agent));
     const config = kernelConfigFor({ ...this.env, modelContextLimit: window.limit });
     const turn = this.kernel.processTurn({ messages: coreMessages, state, config, tokenCount, renderTags: "none" });
@@ -12131,15 +12351,18 @@ export {
   EMERGENCY_NUDGE_MAX_PER_TURN,
   PRESETS,
   PRESET_NAMES,
+  PressureCalibration,
   SETTINGS_KEYS,
   SETTING_DEFAULTS,
   VOLATILE_WRITE,
   acpCommand,
   assertAcpRuntime,
   assertNoActiveCompaction,
+  billedInput,
   blockRefForSummarySeq,
   blockRegistry,
   buildNudge,
+  calibratedTokens,
   compactionIdsOfKernelBlocks,
   index_default as default,
   describeSettingsChange,
@@ -12157,7 +12380,9 @@ export {
   liveSettingsFromRefs,
   makeSettingsCommandSurface,
   makeTools,
+  nextPressureAnchor,
   parseSettingValue,
+  pressureLine,
   projectEvent,
   projectedContextWindow,
   readInitialRuntimeConfig,
