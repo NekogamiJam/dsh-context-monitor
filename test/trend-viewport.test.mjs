@@ -446,7 +446,7 @@ test('the removed dropdown and manual-window tag are replaced by a reset control
 test('trend locale keys exist in both languages and keep the data notes', () => {
   for (const locale of [zhLocale, enLocale]) {
     for (const key of ['viewportHint', 'resetView', 'windowCount', 'samplesUnit']) assert.match(locale, new RegExp(`\\b${key}:`), `${key} missing`);
-    for (const key of ['trend', 'cacheTrend', 'sampleNote', 'ratioNote', 'noSamples', 'noCacheData', 'trendData']) assert.match(locale, new RegExp(`\\b${key}:`), `${key} must survive`);
+    for (const key of ['trend', 'cacheTrend', 'sampleNote', 'ratioNote', 'noSamples', 'trendData']) assert.match(locale, new RegExp(`\\b${key}:`), `${key} must survive`);
     assert.doesNotMatch(locale, /[{,]range:'/);
     assert.doesNotMatch(locale, /manualWindow/);
   }

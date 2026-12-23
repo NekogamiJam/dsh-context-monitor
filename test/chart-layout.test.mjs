@@ -75,15 +75,18 @@ test('plot geometry is memoized; hover never spreads samples into Math.max', () 
 
 test('the tooltip shows exact token amounts and the shared time formatter', () => {
   assert.match(chart, /row\(t\('input'\),exact\(hovered\.input\)\)/);
-  assert.match(chart, /row\(t\('cache'\),exact\(hovered\.read\)\)/);
+  assert.match(chart, /row\(t\('cache'\),exact\(cacheReadOf\(hovered\)\)\)/);
+  assert.match(chart, /row\(t\('sampleHit'\),pct\(cacheShareOf\(hovered\)\)\)/);
   assert.match(chart, /row\(t\('time'\),time\(hovered\.time\)\)/);
   assert.match(source, /const exact = n => typeof n === 'number' && Number\.isFinite\(n\) && n >= 0 \? n\.toLocaleString\('sv-SE'\) : '—'/, 'exact grouped digits, em dash when a field is absent');
 });
 
-test('the ratio chart stays interactive when the window has no cache-hit data', () => {
-  assert.match(chart, /const noHit=ratio&&samples\.every\(s=>s\.hit===null\)/);
-  assert.doesNotMatch(chart, /samples\.every\(s=>s\.hit===null\)\)return null/, 'an all-unreported window no longer unmounts the svg mid-gesture');
-  assert.match(chart, /if\(!noHit\)children\.push\(h\('path',\{key:'input'/, 'only the ratio data path is skipped; grid, marks, gestures and hover stay');
-  assert.match(chart, /geometry\.noHit\?h\('p',\{className:'dcm-chart-nodata dcm-muted'\},t\('noCacheData'\)\):null/);
-  assert.match(css, /\.dcm \.dcm-chart-nodata\{[^}]*pointer-events:none/, 'the note never intercepts pan or pinch');
+test('all-unreported cache windows draw a zero line or point instead of an empty plot', () => {
+  assert.match(chart, /const valueOf=ratio\?cacheShareOf:s=>s\.input/);
+  assert.match(chart, /children\.push\(h\('path',\{key:'input',className:'dcm-input',d:path\(\)\}\)\)/);
+  assert.match(chart, /if\(samples\.length===1\)addPoint\(samples\[0\],0\)/);
+  assert.match(chart, /if\(!sameRoute\(s,samples\[i-1\]\)&&!sameRoute\(s,samples\[i\+1\]\)\)addPoint\(s,i\)/, 'a zero point on an isolated route is still visible');
+  assert.doesNotMatch(chart, /noHit|noCacheData/);
+  assert.match(source, /const hit=windowCacheShare\(samples\)/);
+  assert.match(source, /fmt\(cacheReadOf\(s\)\)\),h\('td',null,pct\(cacheShareOf\(s\)\)\)/);
 });
