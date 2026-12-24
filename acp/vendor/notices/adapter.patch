@@ -1,7 +1,16 @@
 diff --git a/src/index.ts b/src/index.ts
-index 1e3ba7e..2cdffee 100644
+index 1e3ba7e..4fb8542 100644
 --- a/src/index.ts
 +++ b/src/index.ts
+@@ -26,7 +26,7 @@
+  * @module billion-context-dsh
+  */
+
+-import type { Context } from '@deepseek-ai/cordis'
++import type { Context, Events } from '@deepseek-ai/cordis'
+ import {
+   CompactionEngine,
+   ManualCompactionError,
 @@ -35,7 +35,7 @@ import {
    type CompactionTrigger,
    type ManualCompactAgentContext,
@@ -29,7 +38,29 @@ index 1e3ba7e..2cdffee 100644
    runCompactionTransaction,
    shadowedSeqsOf,
    stripOrphanedSurfaceToolMessages,
-@@ -155,7 +158,14 @@ export {
+@@ -75,6 +78,21 @@ import {
+ } from './settings.ts'
+ import { PRESETS, PRESET_NAMES, isPresetName, resolvePreset, type NudgePreset, type PresetName } from './presets.ts'
+
++// This source is built against the pinned legacy DSH types. Describe only
++// the part of the alpha.1 finish event consumed by the compatibility listener.
++type RequestErrorListener = OmitThisParameter<Events['agent/request-error']>
++type RequestErrorPayload = Parameters<RequestErrorListener>[0]
++declare module '@deepseek-ai/cordis' {
++  interface Events {
++    'agent/request-finish'(
++      payload: Pick<RequestErrorPayload, 'agent' | 'signal'> & {
++        reason: { kind: string; failure?: RequestErrorPayload['failure'] }
++      },
++      next: Parameters<RequestErrorListener>[1],
++    ): ReturnType<RequestErrorListener>
++  }
++}
++
+ export { AcpStateStore } from './state.ts'
+ export { kernelConfigFor, type KernelConfigInput } from './config.ts'
+ export {
+@@ -155,7 +173,14 @@ export {
    type SettingsKey,
  } from './settings.ts'
 
@@ -44,7 +75,7 @@ index 1e3ba7e..2cdffee 100644
    /**
     * The context window used for pressure decisions, in tokens. When omitted,
     * `autoModelContextLimit` (default true) resolves it automatically: the live
-@@ -186,6 +196,8 @@ export interface AcpConfig {
+@@ -186,6 +211,8 @@ export interface AcpConfig {
     * 80% compaction-basic line shadows it in standard/code/cordis modes).
     */
    readonly nudgeEmergencyThresholdPct?: number
@@ -53,7 +84,7 @@ index 1e3ba7e..2cdffee 100644
    /**
     * Named bundle for the three nudge thresholds — how eagerly the model is
     * asked to compress, in one word. One of 'preserve' | 'relaxed' | 'balanced'
-@@ -276,6 +288,71 @@ export function resolveAcpConfig(config: Partial<AcpConfig> = {}): AcpConfig {
+@@ -276,6 +303,71 @@ export function resolveAcpConfig(config: Partial<AcpConfig> = {}): AcpConfig {
    return { ...resolved, maxOverflowRetries }
  }
 
@@ -125,7 +156,7 @@ index 1e3ba7e..2cdffee 100644
  /**
   * Apply `config.preset`, if one was given: an unknown name throws here at
   * construction, and the preset fills ONLY the thresholds the caller left unset.
-@@ -367,6 +444,20 @@ interface OverflowRecoveryResult {
+@@ -367,6 +459,20 @@ interface OverflowRecoveryResult {
    readonly shadowedTokenCount: number
  }
 
@@ -146,7 +177,7 @@ index 1e3ba7e..2cdffee 100644
  /**
   * The ACP compaction backend. Subclasses the seam exactly like
   * `dsh-compaction-basic`; swaps summarization-driven compaction for
-@@ -401,6 +492,8 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -401,6 +507,8 @@ export class AcpCompactionEngine extends CompactionEngine {
     */
    readonly env: ToolEnvironment
 
@@ -155,7 +186,7 @@ index 1e3ba7e..2cdffee 100644
    private readonly lastNudgeTurn = new LruMap<string, number>(DEFAULT_SESSION_CACHE_LIMIT)
    /** Per-session emergency-nudge injection budget for the current user turn (issue #108). */
    private readonly emergencyNudges = new Map<string, { turn: number; count: number }>()
-@@ -424,14 +517,26 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -424,14 +532,26 @@ export class AcpCompactionEngine extends CompactionEngine {
    private readonly overflowSessions = new Map<Session, Agent>()
    constructor(ctx: Context, config: Partial<AcpConfig> = {}) {
      super(ctx)
@@ -188,7 +219,7 @@ index 1e3ba7e..2cdffee 100644
      const ports = this.config.countTokens !== undefined ? { countTokens: this.config.countTokens } : {}
      this.kernel = createCore(ports)
      // The kernel's docFeatures cache (per-doc search features) defaults to an
-@@ -479,7 +584,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -479,7 +599,7 @@ export class AcpCompactionEngine extends CompactionEngine {
      // compositions), row values arrive wrapped in volatile refs — unwrap them
      // for one-shot reads, and keep the RAW filtered entry so the forms path can
      // re-read through those refs live (form writes commit into them in place).
@@ -197,7 +228,7 @@ index 1e3ba7e..2cdffee 100644
      // Construction-time snapshot — what "behaves exactly as composed" means.
      // Detach falls back to THIS, never to the mutable `current`: on the
      // legacy line the provider's own dispose hook resets the source to the
-@@ -489,7 +594,9 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -489,7 +609,9 @@ export class AcpCompactionEngine extends CompactionEngine {
      // than reverting to the composition.
      const initialCurrent: AcpSettings = resolveAcpSettings(liveSettingsFromRefs(compositionEntry))
      let current: AcpSettings = initialCurrent
@@ -208,7 +239,7 @@ index 1e3ba7e..2cdffee 100644
      const engine = this
      const applySettings = (): void => {
        const next = this.readSettingsSource()
-@@ -505,7 +612,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -505,7 +627,7 @@ export class AcpCompactionEngine extends CompactionEngine {
        }
      }
      this.resyncSettings = applySettings
@@ -217,7 +248,7 @@ index 1e3ba7e..2cdffee 100644
      // Detach cleanup shared by both supported paths: cordis disposes the value
      // an inject callback returns when the provider fiber unloads. Without it
      // the engine keeps a dead provider handle (/acp-prune config would still
-@@ -519,7 +626,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -519,7 +641,7 @@ export class AcpCompactionEngine extends CompactionEngine {
        this.settingsService = undefined
        this.readSettingsSource = () => initialCurrent
      }
@@ -226,7 +257,7 @@ index 1e3ba7e..2cdffee 100644
        // Two supported host shapes, detected at runtime (issue #193): the
        // ≤0.1.6 lines expose the legacy `installSection` section seam (the
        // standalone `installSettingsSection` helper this was written against
-@@ -606,6 +713,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -606,6 +728,7 @@ export class AcpCompactionEngine extends CompactionEngine {
      }
 
      const env: ToolEnvironment = {
@@ -234,7 +265,7 @@ index 1e3ba7e..2cdffee 100644
        kernel: this.kernel,
        store: this.store,
        // The settings-exposed knobs read LIVE from the settings source, so a
-@@ -623,10 +731,18 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -623,10 +746,18 @@ export class AcpCompactionEngine extends CompactionEngine {
        preset: this.config.preset,
        windowFor: (agent) => this.windowFor(agent),
        prompts: this.prompts,
@@ -253,7 +284,7 @@ index 1e3ba7e..2cdffee 100644
 
      // Tools and commands may not be registered yet on cold start: cordis
      // starts unrelated composition rows concurrently, so the first
-@@ -636,7 +752,8 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -636,7 +767,8 @@ export class AcpCompactionEngine extends CompactionEngine {
      // restart. Register eagerly, then re-attempt when the service appears
      // (`internal/service`) or the app finishes booting (`ready`); guard so a
      // late callback never double-registers.
@@ -263,7 +294,7 @@ index 1e3ba7e..2cdffee 100644
      if (tools !== undefined) {
        for (const tool of makeTools(env)) tools.register(tool)
      } else {
-@@ -652,7 +769,9 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -652,7 +784,9 @@ export class AcpCompactionEngine extends CompactionEngine {
          if (name === 'tools') registerTools()
        })
      }
@@ -274,7 +305,7 @@ index 1e3ba7e..2cdffee 100644
      if (commands !== undefined) {
        commands.register(acpCommand(env))
      } else {
-@@ -668,12 +787,14 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -668,12 +802,14 @@ export class AcpCompactionEngine extends CompactionEngine {
          if (name === 'commands') registerCommand()
        })
      }
@@ -289,7 +320,7 @@ index 1e3ba7e..2cdffee 100644
        // An assistant message on a session that just overflowed means the retry
        // (or a later request) made progress: reset that agent's overflow budget
        // so a FUTURE overflow gets a fresh recovery chance (host parity).
-@@ -694,52 +815,91 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -694,52 +830,91 @@ export class AcpCompactionEngine extends CompactionEngine {
        // call/result pairing everywhere, never a per-listener copy.
        const callId = toolCallIdOfResultEvent(event)
        if (typeof callId !== 'string' || !this.compressCallIdsToHide.has(callId)) return
@@ -421,9 +452,17 @@ index 1e3ba7e..2cdffee 100644
      })
      // ── Context-overflow recovery (M5) ─────────────────────────────────
      // The seam rethrows a failed request unless a listener answers
-@@ -760,12 +920,13 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -758,14 +933,20 @@ export class AcpCompactionEngine extends CompactionEngine {
+       this.overflowRetries.delete(agent)
+       this.overflowSessions.delete(agent.session)
      })
-     ctx.on('agent/request-error', async ({ agent, failure, signal }, next) => {
+-    ctx.on('agent/request-error', async ({ agent, failure, signal }, next) => {
++    // 0.3.0-rc.5 dispatches request-error; 0.4.0-alpha.1 dispatches
++    // request-finish instead. Both use the same provider-overflow recovery.
++    const recoverOverflow = async (
++      { agent, failure, signal }: Pick<RequestErrorPayload, 'agent' | 'failure' | 'signal'>,
++      next: Parameters<RequestErrorListener>[1],
++    ): ReturnType<RequestErrorListener> => {
        if (failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE || signal.aborted) return next()
 +      const admittedResult = await this.runOperation('overflow', async () => {
        this.overflowSessions.set(agent.session, agent)
@@ -436,7 +475,7 @@ index 1e3ba7e..2cdffee 100644
        if (retries >= max) {
          this.ctx.logger.warn(
            `billion-context-dsh: context-overflow recovery budget spent (${max} retries) for session ${agent.session.id}; preserving the original request error`,
-@@ -786,7 +947,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -786,7 +967,7 @@ export class AcpCompactionEngine extends CompactionEngine {
              `billion-context-dsh: context-overflow compaction failed after durable surface progress: ${message}; retrying from the replacement surface`,
            )
            this.overflowRetries.set(agent, retries + 1)
@@ -445,7 +484,7 @@ index 1e3ba7e..2cdffee 100644
          }
          this.ctx.logger.warn(
            `billion-context-dsh: context-overflow compaction failed: ${message}; ${signal.aborted ? 'cancellation prevents retry' : 'preserving the original request error'}`,
-@@ -800,7 +961,9 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -800,7 +981,15 @@ export class AcpCompactionEngine extends CompactionEngine {
          )
        }
        this.overflowRetries.set(agent, retries + 1)
@@ -453,10 +492,16 @@ index 1e3ba7e..2cdffee 100644
 +      return { kind: 'retry' as const }
 +      })
 +      return admittedResult === null ? next() : admittedResult
++    }
++    ctx.on('agent/request-error', recoverOverflow)
++    ctx.on('agent/request-finish', (payload, next) => {
++      const { reason, signal } = payload
++      if (reason.kind !== 'error' || reason.failure === undefined || signal.aborted) return next()
++      return recoverOverflow({ ...payload, failure: reason.failure }, next)
      })
      // The load-bearing ACP guidance lives in the system prompt ONCE; nudges
      // stay short and advisory (model-driven: the model decides). The
-@@ -809,30 +972,46 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -809,30 +998,46 @@ export class AcpCompactionEngine extends CompactionEngine {
      // retry pattern as tools and commands: eager registration, then
      // re-attempt when the service appears via `internal/service`; guard so a
      // late callback never double-registers.
@@ -519,7 +564,7 @@ index 1e3ba7e..2cdffee 100644
    }
 
    /**
-@@ -970,7 +1149,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -970,7 +1175,7 @@ export class AcpCompactionEngine extends CompactionEngine {
      const state = this.store.stateFor(session)
      const coreMessages = allLogMessages(session)
      const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session))

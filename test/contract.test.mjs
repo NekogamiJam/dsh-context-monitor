@@ -62,10 +62,11 @@ test('manifest exports runtime resources and scopes ACP to the Web presets', () 
     assert.match(patch,new RegExp(`^\u002d id: preset-${id}$`,'m'));
     assert.equal(patch.split(`- id: context-monitor-acp-${id}`).length,2);
   }
-  // The fifth preset exists only on 0.3.0-* hosts and must stay disabled elsewhere.
+  // Keep the host chat preset in the same ACP cohort when the host ships it.
   assert.match(patch,/^\u002d id: preset-chat$/m);
   assert.equal(patch.split('- id: context-monitor-acp-chat').length,2);
-  assert.match(patch,/preset-chat[\s\S]{0,400}?disabled: !!js "[^"]*!process[\s\S]{0,200}?startsWith\('0\.3\.0-'\)"/);
+  // Exact enable/disable behavior is exercised in alpha-preset-compatibility.test.mjs.
+  assert.match(patch,/preset-chat[\s\S]{0,700}?disabled: !!js/);
   assert.doesNotMatch(patch,/- id: (?:command-compact|compaction-basic)\s*$/m);
   assert.match(manifest.exports['./acp'],/acp\/host\.js$/);
   assert.match(manifest.exports['./acp/preset'],/acp\/preset\.js$/);

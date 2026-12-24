@@ -1,5 +1,10 @@
 # Verification and privacy notes
 
+## Main: DSH 0.4.0-alpha.1 compatibility preparation
+
+- **Runtime baseline:** installed only the candidate bundle into an isolated DSH `0.3.0-rc.5` Web fixture on Node `24.22.3`. The loopback fake-provider suites check all five presets and stock/ACP switching, real Settings RPC and shortcuts, T1/T2/T3 and retained originals, ordinary fork and cold-reopen outbound history, overflow recovery before retry, invalid-ledger refusal, and usage-based calibration. No real model route, Desktop profile or Desktop UI was used.
+- **Alpha evidence:** compared the published `0.4.0-alpha.1` package sources and manifests against rc.5; did not install or launch the alpha Host. Regression tests exercise both request-event payloads against the built engine (success, cancel, ordinary error, no progress, budget and actual overflow), stock argument forwarding, and the version and package gates on synthetic manifests. These checks do not certify the alpha runtime or unreleased RCs.
+
 ## v0.4.0: pressure calibration and linked trend charts
 
 - `acp-isolated-web-smoke.mjs --pressure-check` exercises the packaged adapter on isolated Web hosts (DSH 0.2.2-rc.5 and 0.3.0-rc.1). A loopback-only provider bills synthetic input at a deliberately different density from the local heuristic. The test checks calibrated guidance, occupancy on status drilldowns and the compress/decompress receipts, a smaller post-fold reading that tracks the next provider input, and delivery of the receipt after the compress pair is cleaned up. An ordinary fork starts without the parent's calibration; missing usage falls back instead of extending the prior calibration.

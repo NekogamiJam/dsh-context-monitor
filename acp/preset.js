@@ -8,8 +8,9 @@ function guardedStock(runtime) {
   if (typeof BasicCompactionEngine.prototype.compactPressure!=='function') throw new Error('Unsupported stock compaction ABI');
   return class GuardedStock extends BasicCompactionEngine {
     compactIfNeeded(...args) {return runtime.runOperation('pressure',()=>super.compactIfNeeded(...args));}
-    compactPressure(agent,header,signal,requireBelowThreshold) {
-      const pending=runtime.runOperation('pressure',()=>super.compactPressure(agent,header,signal,requireBelowThreshold));
+    compactPressure(agent,header,signal,requireBelowThreshold,...rest) {
+      // Alpha.1 adds a summary-pause argument; keep the host’s policy intact.
+      const pending=runtime.runOperation('pressure',()=>super.compactPressure(agent,header,signal,requireBelowThreshold,...rest));
       if (pending===null && requireBelowThreshold) throw new Error('上下文压缩正在切换，暂不能更换模型');
       return pending;
     }

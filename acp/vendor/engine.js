@@ -12057,7 +12057,7 @@ var AcpCompactionEngine = class extends CompactionEngine {
       this.overflowRetries.delete(agent);
       this.overflowSessions.delete(agent.session);
     });
-    ctx.on("agent/request-error", async ({ agent, failure, signal }, next) => {
+    const recoverOverflow = async ({ agent, failure, signal }, next) => {
       if (failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE || signal.aborted) return next();
       const admittedResult = await this.runOperation("overflow", async () => {
         this.overflowSessions.set(agent.session, agent);
@@ -12097,6 +12097,12 @@ var AcpCompactionEngine = class extends CompactionEngine {
         return { kind: "retry" };
       });
       return admittedResult === null ? next() : admittedResult;
+    };
+    ctx.on("agent/request-error", recoverOverflow);
+    ctx.on("agent/request-finish", (payload, next) => {
+      const { reason, signal } = payload;
+      if (reason.kind !== "error" || reason.failure === void 0 || signal.aborted) return next();
+      return recoverOverflow({ ...payload, failure: reason.failure }, next);
     });
     let promptRegistered = false;
     let promptPending = false;

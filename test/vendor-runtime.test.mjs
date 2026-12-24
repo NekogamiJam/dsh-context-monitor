@@ -132,6 +132,58 @@ test('cleanup lease stays active until deferred microtask settles', async () => 
   assert.equal(active, 0, 'switch can proceed only after cleanup completes');
 });
 
+test('stock pressure admission forwards the host’s optional summary pause unchanged', async () => {
+  const source = await readFile(path.join(root, 'acp/preset.js'), 'utf8');
+  const start = source.indexOf('function guardedStock('), end = source.indexOf('const error=', start);
+  assert.ok(start >= 0 && end > start);
+  class Stock { compactPressure(...args) { return args; } }
+  const guardedStock = new Function('BasicCompactionEngine', source.slice(start, end)+'return guardedStock;')(Stock);
+  let admitted = true;
+  const Engine = guardedStock({ runOperation(kind, run) { assert.equal(kind, 'pressure'); return admitted ? run() : null; } });
+  const stock = new Engine();
+  const args = [{}, {}, new AbortController().signal, true];
+  assert.deepEqual(stock.compactPressure(...args), args);
+  assert.deepEqual(stock.compactPressure(...args, true), [...args, true]);
+  admitted = false;
+  assert.equal(stock.compactPressure(...args.slice(0, 3), false, true), null);
+  assert.throws(() => stock.compactPressure(...args, true), /压缩正在切换/);
+});
+
+test('legacy error and alpha finish events retry only confirmed overflow with durable progress', async () => {
+  const bundle = await readFile(path.join(root, 'acp/vendor/engine.js'), 'utf8');
+  const start = bundle.indexOf('const recoverOverflow =');
+  const end = bundle.indexOf('let promptRegistered', start);
+  assert.ok(start >= 0 && end > start);
+  const callbacks = new Map();
+  const overflow = { code: 'CONTEXT_WINDOW_EXCEEDED' };
+  let calls = 0, progress = true;
+  const engine = {
+    config: {}, overflowRetries: new WeakMap(), overflowSessions: new WeakMap(),
+    ctx: { logger: { warn() {}, info() {} } },
+    runOperation: (kind, run) => { assert.equal(kind, 'overflow'); return run(); },
+    async compactForOverflow(agent) { calls++; if (progress) agent.session.surface.replaceGeneration++; return null; },
+  };
+  new Function('ctx', 'CONTEXT_WINDOW_EXCEEDED_CODE', bundle.slice(start, end)).call(
+    engine, { on: (event, listener) => callbacks.set(event, listener) }, overflow.code,
+  );
+  const legacy = callbacks.get('agent/request-error');
+  const finish = callbacks.get('agent/request-finish');
+  const makePayload = () => ({ agent: { session: { surface: { replaceGeneration: 0 } } }, signal: new AbortController().signal });
+  const next = async () => 'delegated';
+  const payload = makePayload();
+  for (const reason of [{ kind: 'stop' }, { kind: 'tool-calls' }, { kind: 'aborted', failure: overflow }, { kind: 'error', failure: { code: 'RATE_LIMIT' } }]) {
+    assert.equal(await finish({ ...payload, reason }, next), 'delegated');
+  }
+  assert.equal(await finish({ ...payload, signal: AbortSignal.abort(), reason: { kind: 'error', failure: overflow } }, next), 'delegated');
+  assert.equal(calls, 0);
+  assert.deepEqual(await legacy({ ...payload, failure: overflow }, next), { kind: 'retry' });
+  assert.equal(await finish({ ...payload, reason: { kind: 'error', failure: overflow } }, next), 'delegated', 'shared recovery budget');
+  assert.deepEqual(await finish({ ...makePayload(), reason: { kind: 'error', failure: overflow } }, next), { kind: 'retry' });
+  progress = false;
+  assert.equal(await finish({ ...makePayload(), reason: { kind: 'error', failure: overflow } }, next), 'delegated');
+  assert.equal(calls, 3);
+});
+
 test('checked-in built engine carries runtime, nudge, decision-spread, and config-validation integration', async () => {
   const bundle = await readFile(path.join(root, 'acp/vendor/engine.js'), 'utf8');
   assert.match(bundle, /AcpCompactionEngine = class extends CompactionEngine/);

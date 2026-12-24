@@ -1,5 +1,13 @@
 # DSH compatibility / DSH 版本兼容性
 
+## 主分支：0.4.0-alpha.1 源码适配
+
+- **安装围栏**：保留原有三条宿主版本线，`engines.dsh` 和各 DSH peer 仅新增精确的 `0.4.0-alpha.1`。Schemastery 补充 alpha.1 宿主使用的 `~3.20.2-alpha.3` 依赖线。未发布的 `0.4.0-rc.*` 不预先放行。
+- **ACP**：按官方[请求结束事件迁移指南](https://unpkg.com/@deepseek-ai/dsh@0.4.0-alpha.1/docs/upgrade-guide/v0.3.0-rc.4/agent-request-finish-event/guide.zh.md)，两代事件共用原有溢出恢复逻辑。`agent/request-finish` 只对 provider 确认的上下文溢出申请恢复，成功、取消和其他错误继续交给宿主；仍需表层确实缩减后才重试。Stock 适配把可选的摘要暂停参数原样交还宿主。
+- **预设**：alpha.1 的 `chat` 也纳入 ACP；`standard`、`ptc` 和 `cordis` 仅在宿主随附 `progress-updates` 时挂载它，不在 alpha.1 装回已移除的 Workflow 工具。原有四条现代预设门控也承认这个精确版本，保留 legacy 分支及既有插件的聊天模式行为。
+- **客户端与数据**：复核了会话投影、命令、设置与 Remote 契约；alpha.1 保留[关联服务旧键名的兼容层](https://unpkg.com/@deepseek-ai/dsh@0.4.0-alpha.1/docs/upgrade-guide/v0.4.0-alpha.1/cordis-associate-colon/guide.zh.md)，故客户端继续使用 rc.5 可识别的历史拼法；后续 RC 若移除兼容层，再单独迁移。未改投影格式或会话日志。工作区、调度、辅助模型等迁移不在本插件调用面内。
+- **验证边界**：`0.4.0-alpha.1` 仅核对已发布 npm 源码、清单与定向回归测试，未安装、启动或做 UI 实测；不推断后续 RC 已兼容。`0.3.0-rc.5` 的隔离宿主回归见[验证记录](VERIFICATION.md)。
+
 ## v0.4.0：围栏不变，增加 Desktop 趋势图试用记录
 
 宿主版本围栏及 peer 依赖沿用 v0.3.4。DSH `0.3.0-rc.4` Desktop 上安装了本版候选并试用了趋势图界面；这不是对该宿主所有预设或所有 provider 的完整验收。完整 usage 历史重放及模型切换后的校准隔离覆盖在自动化测试中，详见[验证记录](VERIFICATION.md)。下列段落保留各历史版本发布时的验证范围。

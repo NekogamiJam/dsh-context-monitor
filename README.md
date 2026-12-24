@@ -1,10 +1,10 @@
 # 上下文监控 / DSH context monitor
 
-**`dsh-context-monitor` v0.4.0** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
+**`dsh-context-monitor`** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
 
 ## DSH 版本兼容性
 
-v0.4.0 **不改变宿主版本围栏**，仍覆盖 `0.2.2-*`、`0.2.3-*` 与 `0.3.0-*`。`0.2.2-rc.5` 是既有运行验证基线，`0.3.0-rc.1` 通过隔离假 provider 冒烟；本版还在 `0.3.0-rc.4` Desktop 上试用了趋势图界面。安装范围不等于每个版本均已运行验证。详见[兼容性与静态审查记录](docs/COMPATIBILITY.md)。
+当前仓库保留 `0.2.2-*`、`0.2.3-*` 与 `0.3.0-*` 的版本范围，并针对 **`0.4.0-alpha.1`** 做了源码级适配（未安装或运行该 alpha，也未把未来 `0.4.0-rc.*` 纳入版本范围）。`0.3.0-rc.5` 是本次隔离 Web／假 provider 回归基线。npm 正式版的版本范围以对应发布标签为准。详见[兼容性与验证记录](docs/COMPATIBILITY.md)。
 
 ## 用法与功能
 

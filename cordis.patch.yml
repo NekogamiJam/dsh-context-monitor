@@ -1,6 +1,6 @@
 # Only the scoped stock compaction backend/command pair is replaced.
-# Web presets preserve the rc.5 baseline; reviewed alpha-line deltas (0.2.3-* and
-# 0.3.0-*, whose preset files are shape-identical) are version-gated.
+# Keep legacy preset branches, and only enable reviewed host-dependent rows.
+# 0.4.0-alpha.1 adds progress updates and no longer ships the Workflow tools.
 - insert:
     - id: local-context-monitor
       name: dsh-context-monitor
@@ -17,6 +17,9 @@
         name: '@deepseek-ai/dsh-persona'
         config:
           prefix: You are a coding agent powered by the {{model}} model.
+      - id: progress-updates
+        name: '@deepseek-ai/dsh-progress-updates'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-progress-updates')"
       - id: agent-instructions
         name: '@deepseek-ai/dsh-agent-instructions'
         config:
@@ -115,10 +118,12 @@
               toolName: subagent_fork
           - id: workflow-ptc
             name: '@deepseek-ai/dsh-workflow-ptc'
+            disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-workflow-ptc')"
             config:
               provider: spawn
           - id: tool-workflow
             name: '@deepseek-ai/dsh-tool-workflow'
+            disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-workflow')"
       - id: tool-ask-user
         name: '@deepseek-ai/dsh-tool-ask-user'
       - id: tool-todo
@@ -132,7 +137,7 @@
           searchTimeoutMs: 60000
       - id: tool-cordis
         name: '@deepseek-ai/dsh-tool-cordis'
-        disabled: !!js "!(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-'))(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)"
+        disabled: !!js "!(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v==='0.4.0-alpha.1')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)"
       - id: present
         name: '@deepseek-ai/dsh-tool-present'
       - id: tool-office
@@ -157,6 +162,9 @@
         name: '@deepseek-ai/dsh-persona'
         config:
           prefix: You are a coding agent powered by the {{model}} model.
+      - id: progress-updates
+        name: '@deepseek-ai/dsh-progress-updates'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-progress-updates')"
       - id: agent-instructions
         name: '@deepseek-ai/dsh-agent-instructions'
         config:
@@ -184,7 +192,7 @@
         name: '@deepseek-ai/dsh-tool-schedule'
       - id: skill-filesystem
         name: '@deepseek-ai/dsh-skill-filesystem'
-        config: !!js "(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-'))(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) ? { customSkillDirs: [process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')] } : undefined"
+        config: !!js "(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v==='0.4.0-alpha.1')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) ? { customSkillDirs: [process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')] } : undefined"
       - id: tool-skill
         name: '@deepseek-ai/dsh-tool-skill'
       - id: command-goal
@@ -286,7 +294,7 @@
         disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
       - id: tool-plugin-manager
         name: '@deepseek-ai/dsh-plugin-manager/tools'
-        disabled: !!js "!(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-'))(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) || !ctx.get('profileContext')"
+        disabled: !!js "!(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v==='0.4.0-alpha.1')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) || !ctx.get('profileContext')"
       - id: tool-plugin-market
         name: '@deepseek-ai/dsh-plugin-market/tools'
         disabled: true
@@ -377,6 +385,9 @@
           prefix: >-
             You are a coding agent powered by the {{model}} model.
             You help the user customize DeepSeek Harness itself.
+      - id: progress-updates
+        name: '@deepseek-ai/dsh-progress-updates'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-progress-updates')"
       - id: agent-instructions
         name: '@deepseek-ai/dsh-agent-instructions'
         config:
@@ -468,10 +479,12 @@
               toolName: subagent_fork
           - id: workflow-ptc
             name: '@deepseek-ai/dsh-workflow-ptc'
+            disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-workflow-ptc')"
             config:
               provider: spawn
           - id: tool-workflow
             name: '@deepseek-ai/dsh-tool-workflow'
+            disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-workflow')"
       - id: tool-ask-user
         name: '@deepseek-ai/dsh-tool-ask-user'
       - id: tool-todo
@@ -492,7 +505,7 @@
             - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
       - id: tool-skill
         name: '@deepseek-ai/dsh-tool-skill'
-        config: !!js "(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-'))(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) ? { excludedSkills: ['official-plugins', 'personalized-pages'] } : undefined"
+        config: !!js "(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v==='0.4.0-alpha.1')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) ? { excludedSkills: ['official-plugins', 'personalized-pages'] } : undefined"
       - id: present
         name: '@deepseek-ai/dsh-tool-present'
       - id: tool-plugin-manager
@@ -504,11 +517,9 @@
 
 - id: preset-chat
   name: '@deepseek-ai/dsh-agent-preset'
-  # The 0.3.0-line Web patch inserts a fifth built-in `chat` preset. Restating
-  # it here keeps the built-in ACP covering every live preset of that line; on
-  # 0.2.2-* hosts the row stays disabled, so the composition still ships
-  # exactly the four rc.5 presets and nothing else.
-  disabled: !!js "!process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version.startsWith('0.3.0-')"
+  # The Web host ships chat on the 0.3.0 prerelease line and 0.4.0-alpha.1.
+  # It needs a participant in the ACP cohort alongside the other four presets.
+  disabled: !!js "!(v=>v.startsWith('0.3.0-')||v==='0.4.0-alpha.1')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)"
   config:
     id: chat
     order: 2

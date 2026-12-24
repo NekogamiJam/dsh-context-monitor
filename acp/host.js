@@ -54,11 +54,9 @@ export class ContextMonitorAcp extends TypertRemoteService {
           for(let round=0;round<10;round++){
             await new Promise(resolve=>setTimeout(resolve,120));
             const ids=(ctx.get('agentPresets')?.inspectCompositions() ?? []).map(row=>row.id);
-            const changed=!isDeepStrictEqual(ids,cohortIds);
-            if(changed){cohortIds=ids;void this.c.recheck();}
-            stable=isDeepStrictEqual(ids,last)?stable+1:0;
-            last=ids;
-            if(stable>=2)break;
+            if(isDeepStrictEqual(ids,last))stable++;
+            else {last=ids;stable=0;void this.c.recheck();}
+            if(ids.length>0&&stable>=2)break;
           }
         } catch {}
       })();
