@@ -1,6 +1,6 @@
 # DSH compatibility / DSH 版本兼容性
 
-## 主分支：0.4.0-alpha.1 源码适配
+## v0.4.2：DSH 0.4.0-alpha.1 源码适配
 
 - **安装围栏**：保留原有三条宿主版本线，`engines.dsh` 和各 DSH peer 仅新增精确的 `0.4.0-alpha.1`。Schemastery 补充 alpha.1 宿主使用的 `~3.20.2-alpha.3` 依赖线。未发布的 `0.4.0-rc.*` 不预先放行。
 - **ACP**：按官方[请求结束事件迁移指南](https://unpkg.com/@deepseek-ai/dsh@0.4.0-alpha.1/docs/upgrade-guide/v0.3.0-rc.4/agent-request-finish-event/guide.zh.md)，两代事件共用原有溢出恢复逻辑。`agent/request-finish` 只对 provider 确认的上下文溢出申请恢复，成功、取消和其他错误继续交给宿主；仍需表层确实缩减后才重试。Stock 适配把可选的摘要暂停参数原样交还宿主。
