@@ -1,5 +1,12 @@
 # DSH compatibility / DSH 版本兼容性
 
+## v0.4.3：DSH 0.4.0-alpha.2 源码适配
+
+- **版本范围**：`engines.dsh` 和各 DSH peer 新增精确的 `0.4.0-alpha.2`，保留 alpha.1 和此前三条版本线，不放行后续 alpha、RC 或正式版。alpha.2 使用的 Schemastery `~3.20.2-alpha.4` 落在既有范围内。两版 alpha 的五套 Web 预设文件相同，现有预设和 `chat` 门控扩展到 alpha.2。
+- **客户端**：标准 Web 组合已挂载拆分后的 [`client-commands`](https://unpkg.com/@deepseek-ai/dsh@0.4.0-alpha.2/docs/upgrade-guide/v0.4.0-alpha.2/client-commands/guide.zh.md) 和 [`input-trigger`](https://unpkg.com/@deepseek-ai/dsh@0.4.0-alpha.2/docs/upgrade-guide/v0.4.0-alpha.2/input-trigger/guide.zh.md)。插件继续使用宿主提供的 `commandUi` 和 `inputTriggers`；快捷项所依赖的原生命令源形状仍保留。不在旧宿主额外声明新版服务包。监控视图未使用此次移除或迁移的滚动标记。
+- **原生压缩**：alpha.2 [改变了压力阈值和摘要预算](https://unpkg.com/@deepseek-ai/dsh@0.4.0-alpha.2/docs/upgrade-guide/v0.4.0-alpha.1/compaction-pressure-trigger/guide.zh.md)。关闭 ACP 后由该宿主的原生引擎决定，不用插件固定旧默认值；内置 ACP 仍沿用已适配的请求结束事件。没有更改日志或投影格式。
+- **验证边界**：仅静态审查 alpha.2 的发布源码与迁移说明，未安装或启动 alpha.2。`0.3.0-rc.5` 的隔离 Web／假 provider 回归另见[验证记录](VERIFICATION.md)。
+
 ## v0.4.2：DSH 0.4.0-alpha.1 源码适配
 
 - **安装围栏**：保留原有三条宿主版本线，`engines.dsh` 和各 DSH peer 仅新增精确的 `0.4.0-alpha.1`。Schemastery 补充 alpha.1 宿主使用的 `~3.20.2-alpha.3` 依赖线。未发布的 `0.4.0-rc.*` 不预先放行。

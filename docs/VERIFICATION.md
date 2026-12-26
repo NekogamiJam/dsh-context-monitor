@@ -1,5 +1,10 @@
 # Verification and privacy notes
 
+## v0.4.3: DSH 0.4.0-alpha.2 compatibility preparation
+
+- Compared published alpha.1 and alpha.2 package sources: unchanged Web preset YAML, split command and input-trigger packages still wired by the standard Web app, and a new stock pressure policy behind the same compaction interface. Regression tests cover the exact engine and peer range, Schemastery used by both alphas, the preset gates, ACP shortcuts and overflow event handling. No alpha host was installed or started.
+- On DSH `0.3.0-rc.5` Web (Node `24.22.3`), the packaged candidate passed the five-preset stock/ACP toggle, settings/shortcut RPC, T1–T3, ordinary fork, cold reopen, overflow retry, invalid-ledger refusal, and pressure calibration with an isolated home and loopback fake provider. `--wire-check` additionally reads the live monitor, usage and pressure wire projections and checks that the monitor is still excluded from Session summaries. This is not Desktop visual or live provider verification.
+
 ## v0.4.2: DSH 0.4.0-alpha.1 compatibility preparation
 
 - **Runtime baseline:** installed only the candidate bundle into an isolated DSH `0.3.0-rc.5` Web fixture on Node `24.22.3`. The loopback fake-provider suites check all five presets and stock/ACP switching, real Settings RPC and shortcuts, T1/T2/T3 and retained originals, ordinary fork and cold-reopen outbound history, overflow recovery before retry, invalid-ledger refusal, and usage-based calibration. No real model route, Desktop profile or Desktop UI was used.

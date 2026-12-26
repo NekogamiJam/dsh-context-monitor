@@ -334,6 +334,20 @@ try {
       assert.ok(firstBlock.data.message.content.some(item=>item.type==='text'&&/Compressed 1 block\(s\).*\n.*tier 1/.test(item.text)));
       const endEvent=agent.session.snapshotEvents(0).findLast(e=>e.type==='compaction/end'&&!e.data.error);
       assert.ok(endEvent,'native compaction transaction must commit');
+      if(process.argv.includes('--wire-check')){
+        const projections=ctx.sessionProjections;
+        const {values,error}=projections.getProjections(agent.session,new Set(['localContextMonitor','contextPressure','tokenUsage']));
+        assert.equal(error,undefined);
+        const {localContextMonitor:monitor,contextPressure,tokenUsage}=values;
+        assert.ok(monitor.samples.length>=8,'settled usage is present in the monitor wire projection');
+        assert.equal(monitor.sampleCount,monitor.samples.length);
+        assert.ok(monitor.samples.some(sample=>sample.input===100&&sample.provider==='monitor-fake'));
+        assert.ok(monitor.blocks.some(block=>block.acp&&block.tier===1&&block.status==='resident'));
+        assert.equal(contextPressure.contextWindow,128_000);
+        assert.ok(tokenUsage.uncachedInputTokens>=800);
+        assert.equal(projections.summaryKeys().has('localContextMonitor'),false);
+        console.log('pass: monitor, native usage and context pressure wire projections are live; monitor stays out of Session summaries');
+      }
       const modelCallId=firstBlock.data.message.toolCallId;
       const latestRequest=captures.findLast(p=>p.sessionId===agent.id&&p.purpose===undefined);
       assert.ok(!JSON.stringify(latestRequest.messages).includes(modelCallId),'compaction bookkeeping tool pair is not replayed');
