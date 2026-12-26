@@ -6,15 +6,16 @@ const manifest=JSON.parse(readFileSync(new URL('../package.json',import.meta.url
 const range=manifest.engines.dsh;
 const dshPeers=Object.keys(manifest.peerDependencies).filter(name=>name.startsWith('@deepseek-ai/dsh-'));
 
-// Preserve the three prior lines and admit only the two audited 0.4.0 alphas.
+// Preserve the three prior lines and the audited alphas. The RC range admits
+// later 0.4.0 release candidates and the final release, not the next tuple.
 const RELEASED_0_2_2=['0.2.2-alpha.2','0.2.2-alpha.3','0.2.2-rc.1','0.2.2-rc.2','0.2.2-rc.3','0.2.2-rc.4','0.2.2-rc.5'];
 const RELEASED_0_2_3=['0.2.3-alpha.1','0.2.3-alpha.2','0.2.3-alpha.3','0.2.3-alpha.4'];
 const REVIEWED_0_3_0=['0.3.0-alpha.1','0.3.0-rc.1','0.3.0-rc.2','0.3.0-rc.3','0.3.0-rc.4','0.3.0-rc.5'];
-const INCLUDED=[...RELEASED_0_2_2,...RELEASED_0_2_3,...REVIEWED_0_3_0,'0.4.0-alpha.1','0.4.0-alpha.2'];
-const EXCLUDED=['0.1.7-rc.2','0.2.1-rc.5','0.2.4-alpha.1','0.2.4','0.3.1-alpha.1','0.3.1','0.4.0-alpha.3','0.4.0-rc.1','0.4.0','1.0.0'];
-const RANGE='>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.2.4-0 || >=0.3.0-0 <0.3.1-0 || 0.4.0-alpha.1 || 0.4.0-alpha.2';
+const INCLUDED=[...RELEASED_0_2_2,...RELEASED_0_2_3,...REVIEWED_0_3_0,'0.4.0-alpha.1','0.4.0-alpha.2','0.4.0-rc.1','0.4.0-rc.2','0.4.0'];
+const EXCLUDED=['0.1.7-rc.2','0.2.1-rc.5','0.2.4-alpha.1','0.2.4','0.3.1-alpha.1','0.3.1','0.4.0-alpha.3','0.4.0-beta.1','0.4.0-rc.0','0.4.1-alpha.1','0.4.1','0.5.0-rc.1','1.0.0'];
+const RANGE='>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.2.4-0 || >=0.3.0-0 <0.3.1-0 || 0.4.0-alpha.1 || 0.4.0-alpha.2 || >=0.4.0-rc.1 <0.4.1-0';
 
-test('retains the established host ranges and admits exactly the audited 0.4.0 prereleases',()=>{
+test('retains the established host ranges and opens the 0.4.0 RC and stable band',()=>{
   assert.ok(semver.validRange(range));
   assert.equal(range,RANGE);
   for(const version of INCLUDED)assert.equal(semver.satisfies(version,range),true,version);
@@ -32,10 +33,10 @@ test('every direct DSH peer follows the same host range',()=>{
   }
 });
 
-test('Schemastery admits the legacy lines and both audited 3.20.2 prereleases',()=>{
+test('Schemastery admits the legacy lines and the RC host’s 3.21.x stable line',()=>{
   const range=manifest.peerDependencies['@deepseek-ai/schemastery'];
-  for(const version of ['3.18.6-alpha.1','3.18.6-alpha.2','3.19.0','3.20.0-alpha.1','3.20.0-alpha.3','3.20.0','3.20.1','3.20.2-alpha.3','3.20.2-alpha.4','3.20.2'])assert.equal(semver.satisfies(version,range),true,version);
-  for(const version of ['3.18.0','3.20.2-alpha.2','3.20.3-alpha.1','3.21.0-alpha.1','3.21.0','4.0.0'])assert.equal(semver.satisfies(version,range),false,version);
+  for(const version of ['3.18.6-alpha.1','3.18.6-alpha.2','3.19.0','3.20.0-alpha.1','3.20.0-alpha.3','3.20.0','3.20.1','3.20.2-alpha.3','3.20.2-alpha.4','3.20.2','3.21.0','3.21.1'])assert.equal(semver.satisfies(version,range),true,version);
+  for(const version of ['3.18.0','3.20.2-alpha.2','3.20.3-alpha.1','3.21.0-alpha.1','3.22.0','4.0.0'])assert.equal(semver.satisfies(version,range),false,version);
 });
 
 test('lockfile root host range and peers match manifest',()=>{

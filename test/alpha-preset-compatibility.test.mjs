@@ -5,12 +5,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 const patch=readFileSync(new URL('../cordis.patch.yml',import.meta.url),'utf8');
-const versionExpr="(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v==='0.4.0-alpha.1'||v==='0.4.0-alpha.2')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)";
-const chatDisabled = "!(v=>v.startsWith('0.3.0-')||v==='0.4.0-alpha.1'||v==='0.4.0-alpha.2')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)";
+const versionExpr="(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)";
+const chatDisabled = "!(v=>v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)";
 const hasTool=name=>`Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-${name}')`;
-const auditedAlpha=version=>['0.4.0-alpha.1','0.4.0-alpha.2'].includes(version);
-const cases=['0.2.2-rc.5','0.2.3-alpha.1','0.2.3-alpha.2','0.2.3-alpha.3','0.2.3-alpha.4','0.3.0-rc.1','0.3.0-rc.5','0.4.0-alpha.1','0.4.0-alpha.2'];
-const renamedTools=version=>['0.2.3-alpha.3','0.2.3-alpha.4','0.3.0-rc.1','0.3.0-rc.5','0.4.0-alpha.1','0.4.0-alpha.2'].includes(version);
+const modernTuple=version=>version.split(/[-+]/)[0]==='0.4.0';
+const cases=['0.2.2-rc.5','0.2.3-alpha.1','0.2.3-alpha.2','0.2.3-alpha.3','0.2.3-alpha.4','0.3.0-rc.1','0.3.0-rc.5','0.4.0-alpha.1','0.4.0-alpha.2','0.4.0-rc.1','0.4.0-rc.2','0.4.0'];
+const renamedTools=version=>['0.2.3-alpha.3','0.2.3-alpha.4','0.3.0-rc.1','0.3.0-rc.5'].includes(version)||modernTuple(version);
 const cordisDirExpr="process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')";
 const toolCordisDisabled=`!${versionExpr}`;
 const ptcPluginManagerDisabled=`!${versionExpr} || !ctx.get('profileContext')`;
@@ -27,7 +27,7 @@ function fixture(version) {
   const web=join(root,'node_modules','@deepseek-ai','dsh-web-app');
   mkdirSync(dsh,{recursive:true});mkdirSync(preset,{recursive:true});mkdirSync(web,{recursive:true});
   const tools=renamedTools(version)?['tool-document','tool-registry-ptc']:['tool-office','tool-executor-ptc'];
-  tools.push(...(auditedAlpha(version)?['progress-updates']:['workflow-ptc','tool-workflow']));
+  tools.push(...(modernTuple(version)?['progress-updates']:['workflow-ptc','tool-workflow']));
   const dependencies=Object.fromEntries(tools.map(tool=>[`@deepseek-ai/dsh-${tool}`,version]));
   writeFileSync(join(web,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh-web-app',exports:{'./package.json':'./package.json'},dependencies}));
   writeFileSync(join(dsh,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh',version,exports:{'./package.json':'./package.json'}}));
@@ -35,7 +35,7 @@ function fixture(version) {
   return {root,baseUrl:join(root,'loader.mjs')};
 }
 
-test('modern host preset gates include the audited alphas without changing the prior composition branches',()=>{
+test('modern host preset gates include the 0.4.0 release line without changing the prior composition branches',()=>{
   assert.ok(patch.includes(`disabled: !!js "${toolCordisDisabled}"`));
   assert.ok(patch.includes(`disabled: !!js "${ptcPluginManagerDisabled}"`));
   assert.ok(patch.includes(`config: !!js "${ptcSkillsConfig}"`));
@@ -44,7 +44,7 @@ test('modern host preset gates include the audited alphas without changing the p
   for(const version of cases){
     const f=fixture(version);
     try {
-      const target=auditedAlpha(version);
+      const target=modernTuple(version);
       const modern=version.startsWith('0.2.3-')||version.startsWith('0.3.0-')||target;
       for(const tool of ['tool-document','tool-registry-ptc']){
         const has=hasTool(tool);
@@ -65,7 +65,7 @@ test('modern host preset gates include the audited alphas without changing the p
       assert.deepEqual(evaluate(cordisSkillsConfig,f.baseUrl),modern?{excludedSkills:['official-plugins','personalized-pages']}:undefined,`${version}: Cordis skill exclusions`);
     } finally {rmSync(f.root,{recursive:true,force:true});}
   }
-  for(const version of ['0.4.0-alpha.3','0.4.0-rc.1','0.4.0']){
+  for(const version of ['0.4.1-rc.1','0.4.1','0.5.0-rc.1']){
     const f=fixture(version);
     try {
       assert.equal(evaluate(chatDisabled,f.baseUrl),true,`${version}: chat remains fenced`);

@@ -1,5 +1,10 @@
 # Verification and privacy notes
 
+## v0.4.4: DSH 0.4.0-rc.1
+
+- Installed the packaged candidate on isolated DSH `0.4.0-rc.1` and `0.3.0-rc.5` Web hosts (Node `24.22.3`, loopback fake provider). `--rpc-check --shortcuts-check`, `--tiers --wire-check`, `--reopen` and `--pressure-check` passed on both: five managed presets, live stock/ACP switching, settings and shortcut RPC, monitor/usage/pressure projections, T1–T3, ordinary fork and cold reopen, confirmed overflow recovery, invalid-ledger refusal, and calibration. This does not cover Desktop rendering or a real provider.
+- The compatibility tests separate the `0.4.0` preset layout from semver admission: later RCs and stable `0.4.0` match the declared range; `0.4.1` does not. Only the named host builds were exercised, not future releases.
+
 ## v0.4.3: DSH 0.4.0-alpha.2 compatibility preparation
 
 - Compared published alpha.1 and alpha.2 package sources: unchanged Web preset YAML, split command and input-trigger packages still wired by the standard Web app, and a new stock pressure policy behind the same compaction interface. Regression tests cover the exact engine and peer range, Schemastery used by both alphas, the preset gates, ACP shortcuts and overflow event handling. No alpha host was installed or started.
