@@ -14,6 +14,55 @@ const {billedInput,nextPressureAnchor,calibratedTokens,PressureCalibration,press
   `${engine.slice(start,end)}; return {billedInput,nextPressureAnchor,calibratedTokens,PressureCalibration,pressureLine};`,
 )(isDeepStrictEqual,text=>Math.ceil(text.length/4),(session,seq)=>session.events.get(seq),agent=>agent.route,agent=>agent.selected);
 
+const policyStart=engine.indexOf('function kernelConfigFor(');
+const policyEnd=engine.indexOf('// src/nudge.ts',policyStart);
+const configStart=engine.indexOf('function defaultConfig(');
+const configEnd=engine.indexOf('function validateConfig(',configStart);
+const decisionStart=engine.indexOf('function resolveAdaptiveGrowth(');
+const decisionEnd=engine.indexOf('function computeContextBreakdown(',decisionStart);
+assert.ok(policyStart>=0&&policyEnd>policyStart&&configStart>=0&&configEnd>configStart&&decisionStart>=0&&decisionEnd>decisionStart);
+const {nudgePolicyForWindow,decideNudge,defaultConfig}=new Function('activeBlocks','activeBlockSpans','computeContextBreakdown',
+  `${engine.slice(configStart,configEnd)}${engine.slice(policyStart,policyEnd)}${engine.slice(decisionStart,decisionEnd)};return {nudgePolicyForWindow,decideNudge,defaultConfig};`,
+)(()=>[],()=>[],()=>({}));
+const balanced={modelContextLimit:922000,nudgeMinContextLimitPct:.45,nudgeMaxContextLimitPct:.7,nudgeEmergencyThresholdPct:.85};
+const inferred={source:'projection',limit:922000,rawLimit:1050000,outputReserved:128000};
+const decide=(config,tokenCount,pending=10000)=>decideNudge({config,tokenCount,tokenCountSource:'usage',messages:[],countTokens:()=>0,
+  state:{nudge:{lastNudgeShownTokens:0,lastPerMessageNudgeTokens:0,lastShownByTier:{}}},
+  recommendation:{recommendedRanges:[{tokens:pending,chars:4*pending}],contextRanges:{protected:[]}},
+});
+
+test('all three nudge waterlines use the full automatic window while other kernel budgets stay unchanged',()=>{
+  const {config,limit,maxPct}=nudgePolicyForWindow(balanced,inferred);
+  assert.equal(limit,1050000);
+  assert.equal(maxPct,.7);
+  const base=nudgePolicyForWindow(balanced,{source:'explicit',limit:922000}).config;
+  assert.deepEqual(config,{...base,nudge:{...base.nudge,minContextLimitPct:472500/922000,maxContextLimitPct:735000/922000,emergencyThresholdPct:892500/922000}});
+  assert.equal(decide(config,472499,51000).shouldInject,false);
+  assert.equal(decide(config,472500,51000).shouldInject,true);
+  assert.equal(decide(config,734999).shouldInject,false);
+  assert.equal(decide(config,735000).shouldInject,true);
+  assert.equal(decide(config,892499).breakdown.emergencyOverride,0);
+  const emergency=decide(config,892500);
+  assert.equal(emergency.breakdown.emergencyOverride,1);
+  assert.equal(emergency.breakdown.minPressureBenefit,decide(base,892500).breakdown.minPressureBenefit);
+  assert.equal(emergency.breakdown.minPressureBenefit,9220);
+  assert.match(pressureLine({tokens:735000,source:'host projection'},inferred),/735,000 \/ 922,000 tokens available \(80%\)/);
+});
+
+test('explicit and fallback limits still work; a high output reservation does not clamp waterlines to the input budget',()=>{
+  for(const window of [{source:'explicit',limit:50000},{source:'default',limit:128000},{source:'auto',limit:200000}]) {
+    const {config,limit}=nudgePolicyForWindow(balanced,window);
+    assert.equal(limit,window.limit);
+    assert.equal(config.modelContextLimit,window.limit);
+    assert.equal(config.nudge.emergencyThresholdPct,.85);
+  }
+  const {config}=nudgePolicyForWindow(balanced,{source:'auto',limit:131072,rawLimit:262144,outputReserved:131072});
+  assert.equal(config.nudge.maxContextLimitPct,1.4);
+  assert.equal(decide(config,131072).breakdown.overLimit,0);
+  assert.equal(decide(config,183501).breakdown.overLimit,1);
+  assert.deepEqual(config.truncate,defaultConfig(131072).truncate);
+});
+
 const route={provider:'p',model:'m'};
 const stamp=(surface,header={tools:[]})=>({route,header,surface});
 

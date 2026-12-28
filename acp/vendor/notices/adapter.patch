@@ -1,5 +1,5 @@
 diff --git a/src/index.ts b/src/index.ts
-index 1e3ba7e..4fb8542 100644
+index 1e3ba7e..5a8542b 100644
 --- a/src/index.ts
 +++ b/src/index.ts
 @@ -26,7 +26,7 @@
@@ -38,6 +38,15 @@ index 1e3ba7e..4fb8542 100644
    runCompactionTransaction,
    shadowedSeqsOf,
    stripOrphanedSurfaceToolMessages,
+@@ -57,7 +60,7 @@ import {
+ } from './region.ts'
+ import { allLogMessages, eventsToCoreMessages, overflowMarkerSummary, surfaceEventsOf, toolCallIdOfResultEvent } from './messages.ts'
+ import { shadowedTokensViaMeter } from './host-tokens.ts'
+-import { kernelConfigFor } from './config.ts'
++import { kernelConfigFor, nudgePolicyForWindow } from './config.ts'
+ import {
+   ACP_SETTINGS_NAMESPACE,
+   AcpPluginConfigSchema,
 @@ -75,6 +78,21 @@ import {
  } from './settings.ts'
  import { PRESETS, PRESET_NAMES, isPresetName, resolvePreset, type NudgePreset, type PresetName } from './presets.ts'
@@ -431,7 +440,7 @@ index 1e3ba7e..4fb8542 100644
 +        const window = await this.windowFor(payload.agent, payload.modelSelection)
 +        return buildNudge(
 +          payload.agent,
-+          { ...env, modelContextLimit: window.limit },
++          env,
 +          this.lastNudgeTurn,
 +          this.emergencyNudges,
 +          () => {
@@ -564,15 +573,49 @@ index 1e3ba7e..4fb8542 100644
    }
 
    /**
-@@ -970,7 +1175,7 @@ export class AcpCompactionEngine extends CompactionEngine {
+@@ -846,13 +1051,10 @@ export class AcpCompactionEngine extends CompactionEngine {
+    * probe failures cached too) and finally to DEFAULT_CONTEXT_WINDOW when
+    * auto-detection is disabled or unavailable. On the auto-detected paths the
+    * adapter's per-request output cap is then SUBTRACTED from the window
+-   * (applyReservation): every downstream usage computation must run against
+-   * the SUSTAINABLE input budget (window minus output reservation), not the
+-   * raw window — a 96K window with a 16K cap carries at most 80K of input,
+-   * so the raw denominator understates usage by cap/window (≈17% there, and
+-   * far worse on short-window models). An explicit limit keeps the operator's
+-   * exact value (they own the denominator); a failed probe keeps the raw
+-   * fallback.
++   * (applyReservation), retaining both the input budget and the raw window.
++   * Only nudge thresholds use the raw window; other budget consumers still
++   * use the input budget. An explicit limit keeps the operator's exact value;
++   * a failed probe keeps the fallback.
+    */
+   async windowFor(agent: Agent, selection?: { readonly provider: string; readonly model: string }): Promise<AcpWindow> {
+     const live = this.readSettingsSource()
+@@ -944,9 +1146,9 @@ export class AcpCompactionEngine extends CompactionEngine {
+
+   /**
+    * Subtract the output reservation from a resolved window: `limit` becomes
+-   * the SUSTAINABLE input budget (`rawLimit - outputReserved`) that every
+-   * downstream usage computation (nudge tiers, truncate, growth) measures
+-   * against. No-op when the cap is unknown or not smaller than the window
++   * the SUSTAINABLE input budget (`rawLimit - outputReserved`) for occupancy
++   * feedback and kernel budgets. Nudge waterlines use `rawLimit` separately.
++   * No-op when the cap is unknown or not smaller than the window
+    * (degenerate config) — the raw-window behavior is preserved.
+    */
+   private applyReservation(window: AcpWindow, cap: number | null): AcpWindow {
+@@ -970,9 +1172,9 @@ export class AcpCompactionEngine extends CompactionEngine {
      const state = this.store.stateFor(session)
      const coreMessages = allLogMessages(session)
      const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session))
 -    const tokenCount = resolveTokenCount(agent, surfaceMessages)
 +    const tokenCount = readPressure(agent, surfaceMessages, this.env.calibration, routeFor(agent)).tokens
      const window = await this.windowFor(agent, routeFor(agent))
-     const config = kernelConfigFor({ ...this.env, modelContextLimit: window.limit })
+-    const config = kernelConfigFor({ ...this.env, modelContextLimit: window.limit })
++    const { config } = nudgePolicyForWindow(this.env, window)
      // processTurn assigns the mNNNNN ref map the kernel transaction needs
+     // (the same contract handleCompress relies on); renderTags 'none' keeps
+     // message text untouched — we read the ref map directly.
 diff --git a/src/settings.ts b/src/settings.ts
 index 35b406a..6483e93 100644
 --- a/src/settings.ts
@@ -587,14 +630,16 @@ index 35b406a..6483e93 100644
    autoModelContextLimit: markVolatile(z.boolean()),
    nudgeMinContextLimitPct: markVolatile(z.number().min(0).max(1)),
 diff --git a/src/tools.ts b/src/tools.ts
-index aa915b4..999aa39 100644
+index aa915b4..1601f17 100644
 --- a/src/tools.ts
 +++ b/src/tools.ts
-@@ -16,7 +16,8 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
+@@ -15,8 +15,9 @@ import { buildStatusReport, defaultCountTokens, searchBlocks, type CompressionCo
+ import type { Agent } from '@deepseek-ai/dsh-agent'
  import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
  import type { AcpStateStore } from './state.ts'
- import { kernelConfigFor, type KernelConfigInput } from './config.ts'
+-import { kernelConfigFor, type KernelConfigInput } from './config.ts'
 -import { resolveTokenCount } from './nudge.ts'
++import { nudgePolicyForWindow, type KernelConfigInput } from './config.ts'
 +import { readPressure } from './nudge.ts'
 +import { pressureLine, pressurePercentage, type PressureCalibration } from './pressure-calibration.ts'
  import { routeFor, type AcpWindow } from './window.ts'
@@ -614,7 +659,7 @@ index aa915b4..999aa39 100644
    readonly kernel: CompressionCore
    readonly store: AcpStateStore
    /** Display-only: the named preset that produced the nudge thresholds above, if any (`/acp-prune status` names it). Never read by the kernel path. */
-@@ -573,7 +580,8 @@ async function handleCompress(env: ToolEnvironment, args: CompressArgs, exec: To
+@@ -573,9 +580,10 @@ async function handleCompress(env: ToolEnvironment, args: CompressArgs, exec: To
    // nudge (projectedTokens → surfaceTokens → character heuristic).
    const coreMessages = allLogMessages(session)
    const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session))
@@ -622,9 +667,12 @@ index aa915b4..999aa39 100644
 +  const reading = readPressure(agent, surfaceMessages, env.calibration)
 +  const tokenCount = reading.tokens
    const window = await resolveEffectiveWindow(env, agent)
-   const config = kernelConfigFor({ ...env, modelContextLimit: window.limit })
+-  const config = kernelConfigFor({ ...env, modelContextLimit: window.limit })
++  const { config } = nudgePolicyForWindow(env, window)
 
-@@ -1121,7 +1129,8 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
+   // Assign refs / advance state exactly like a turn would.
+   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount })
+@@ -1121,9 +1129,10 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
    const toolNames = buildToolCallIndex(surface)
    const coreMessages = allLogMessages(session)
    const surfaceMessages = eventsToCoreMessages(surface, toolNames)
@@ -632,9 +680,12 @@ index aa915b4..999aa39 100644
 +  const reading = readPressure(agent, surfaceMessages, env.calibration)
 +  const tokenCount = reading.tokens
    const window = await resolveEffectiveWindow(env, agent)
-   const config = kernelConfigFor({ ...env, modelContextLimit: window.limit })
+-  const config = kernelConfigFor({ ...env, modelContextLimit: window.limit })
++  const { config, limit: nudgeLimit } = nudgePolicyForWindow(env, window)
    // Run the same pipeline the context transform runs, so what acp_status
-@@ -1140,11 +1149,9 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
+   // reports matches what the model actually receives. The returned turn.state
+   // carries the freshly assigned refs; it is NOT persisted — acp_status is a
+@@ -1140,15 +1149,15 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
    // pass through verbatim); the engine only appends the nudge decision line,
    // the DSH Surface anchor, and — in drilldown mode — the mN-vs-seq note.
    const report = buildStatusReport(turn.state, statusMessages, defaultCountTokens, args)
@@ -649,7 +700,14 @@ index aa915b4..999aa39 100644
    if (args.scope === undefined) {
      const nudge = turn.nudge
      if (nudge !== undefined) {
-@@ -1192,6 +1199,16 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
+-      lines.push('', `Nudge: ${nudge.shouldInject ? 'ACTIVE' : 'idle'} — ${nudge.reason}`)
++      const basis = nudgeLimit === config.modelContextLimit ? ''
++        : `\nNudge threshold basis: ${nudgeLimit.toLocaleString('en-US')} tokens, without output reservation (reason usage is relative to the input budget).`
++      lines.push('', `Nudge: ${nudge.shouldInject ? 'ACTIVE' : 'idle'} — ${nudge.reason}${basis}`)
+     }
+     // Issue #60 P2: the model's only route to T2/T3 distillation is a LIVE
+     // checkpoint seq — but acp_status (kernel buildStatusReport) is blind to
+@@ -1192,6 +1201,16 @@ async function handleStatus(env: ToolEnvironment, rawArgs: StatusArgs, exec: Too
    return { text: lines.join('\n') }
  }
 
@@ -666,7 +724,7 @@ index aa915b4..999aa39 100644
  /** Build the four ACP model tools bound to one engine. */
  export function makeTools(env: ToolEnvironment): ToolDefinition[] {
    const prompts = env.prompts ?? DEFAULT_RESOLVED
-@@ -1202,7 +1219,14 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+@@ -1202,7 +1221,14 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
        parameters: compressParameters,
        output: textOutput(),
        async execute(args, exec) {
@@ -682,7 +740,7 @@ index aa915b4..999aa39 100644
        },
      }),
      defineTool({
-@@ -1211,7 +1235,13 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+@@ -1211,7 +1237,13 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
        parameters: decompressParameters,
        output: textOutput(),
        execute(args, exec) {
@@ -697,7 +755,7 @@ index aa915b4..999aa39 100644
        },
      }),
      defineTool({
-@@ -1220,7 +1250,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+@@ -1220,7 +1252,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
        parameters: searchParameters,
        output: textOutput(),
        execute(args, exec) {
@@ -706,7 +764,7 @@ index aa915b4..999aa39 100644
        },
      }),
      defineTool({
-@@ -1229,7 +1259,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
+@@ -1229,7 +1261,7 @@ export function makeTools(env: ToolEnvironment): ToolDefinition[] {
        parameters: statusParameters,
        output: textOutput(),
        execute(args, exec) {
@@ -716,19 +774,21 @@ index aa915b4..999aa39 100644
      }),
    ]
 diff --git a/src/commands.ts b/src/commands.ts
-index a92d03f..ed1dfdb 100644
+index a92d03f..13fe012 100644
 --- a/src/commands.ts
 +++ b/src/commands.ts
-@@ -8,7 +8,8 @@
+@@ -8,8 +8,9 @@
  import type { CommandDefinition } from '@deepseek-ai/dsh-commands'
  import type { Agent } from '@deepseek-ai/dsh-agent'
  import { guardedRowsInSpan, liveCarrierRejectionNote, protectedRowRejectionNote, resolveEffectiveWindow, type ToolEnvironment } from './tools.ts'
 -import { resolveTokenCount } from './nudge.ts'
+-import { kernelConfigFor } from './config.ts'
 +import { readPressure } from './nudge.ts'
 +import { pressureLine } from './pressure-calibration.ts'
- import { kernelConfigFor } from './config.ts'
++import { nudgePolicyForWindow } from './config.ts'
  import { SettingsConflictError } from '@deepseek-ai/dsh-settings'
  import {
+   parseSettingValue,
 @@ -48,7 +49,8 @@ async function statusText(env: ToolEnvironment, agent: Agent): Promise<string> {
    // nudge path); the measured token count stays a SURFACE measurement.
    const coreMessages = allLogMessages(session)
@@ -748,7 +808,30 @@ index a92d03f..ed1dfdb 100644
      windowLine,
    ]
    // Name the active preset (if any) with the thresholds it resolved to: the whole
-@@ -229,14 +231,18 @@ function decompressText(_env: ToolEnvironment, agent: Agent, args: string[]): st
+@@ -87,16 +89,17 @@ async function statusText(env: ToolEnvironment, agent: Agent): Promise<string> {
+   // Nudge arbitration on the SAME inputs the nudge path uses — a read-only
+   // diagnostic, so run on a cloned state and never write it back to the store.
+   const state = structuredClone(env.store.stateFor(session))
+-  const config = kernelConfigFor({ ...env, modelContextLimit: limit })
++  const { config, limit: nudgeLimit, maxPct } = nudgePolicyForWindow(env, window)
++  if (nudgeLimit !== limit) lines.push(`  nudge threshold basis: ${nudgeLimit.toLocaleString('en-US')} tokens, without output reservation`)
+   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount: estimated })
+   const nudge = turn.nudge
+   if (nudge !== undefined) {
+     const label = nudge.shouldInject ? (nudge.tier !== null ? `ACTIVE [T${nudge.tier}]` : 'ACTIVE') : 'idle'
+-    lines.push(`  nudge: ${label} — ${nudge.reason}`)
++    const reasonBasis = nudgeLimit === config.modelContextLimit ? '' : ' (reason usage is relative to the input budget)'
++    lines.push(`  nudge: ${label} — ${nudge.reason}${reasonBasis}`)
+     if (!nudge.shouldInject) {
+-      const maxPct = config.nudge.maxContextLimitPct
+-      const toNudge = Math.max(0, Math.round(maxPct * limit - estimated))
+-      lines.push(`  next nudge: ~${toNudge.toLocaleString()} tokens to go (usage ${Math.round(nudge.contextUsage * 100)}% → ${Math.round(maxPct * 100)}% line)`)
++      const toNudge = Math.max(0, Math.round(maxPct * nudgeLimit - estimated))
++      lines.push(`  next nudge: ~${toNudge.toLocaleString()} tokens to go (threshold-basis usage ${Math.round(estimated / nudgeLimit * 100)}% → ${Math.round(maxPct * 100)}% line)`)
+     }
+   }
+   // Show ALL blocks, not just the oldest 10: /acp-prune status is how the user
+@@ -229,14 +232,18 @@ function decompressText(_env: ToolEnvironment, agent: Agent, args: string[]): st
  }
 
  /** Register the /acp-prune command (idempotent per engine). */
@@ -770,7 +853,7 @@ index a92d03f..ed1dfdb 100644
        if (raw === '' || raw === 'status') {
          return { kind: 'success', text: await statusText(env, invocation.agent) }
        }
-@@ -250,6 +256,7 @@ export function acpCommand(env: ToolEnvironment): CommandDefinition {
+@@ -250,6 +257,7 @@ export function acpCommand(env: ToolEnvironment): CommandDefinition {
          return { kind: 'success', text: decompressText(env, invocation.agent, raw.slice('decompress'.length).trim().split(/\s+/)) }
        }
        return { kind: 'error', text: `unknown /acp-prune subcommand "${raw.split(/\s+/)[0]}" — use status | compress | decompress | config` }
@@ -778,7 +861,7 @@ index a92d03f..ed1dfdb 100644
      },
    }
  }
-@@ -297,7 +304,7 @@ function configListText(surface: SettingsCommandSurface | undefined): string {
+@@ -297,7 +305,7 @@ function configListText(surface: SettingsCommandSurface | undefined): string {
      const source = key in userSection ? 'user' : key in baseSection ? 'base' : 'default'
      lines.push(`  ${key.padEnd(27)} ${formatSettingsValue(key, snapshot[key]).padEnd(12)} ${source}`)
    }
@@ -787,7 +870,7 @@ index a92d03f..ed1dfdb 100644
    lines.push('  coreOverrides (composition layer) merge LAST and beat these values on same-name keys')
    lines.push('  /acp-prune config reset <key> returns the key to the composition row / engine default')
    return lines.join('\n')
-@@ -333,9 +340,9 @@ async function configSetText(surface: SettingsCommandSurface | undefined, key: s
+@@ -333,9 +341,9 @@ async function configSetText(surface: SettingsCommandSurface | undefined, key: s
      return settingsWriteFailure(error)
    }
    const windowNote = key === 'modelContextLimit' || key === 'autoModelContextLimit'
@@ -1038,10 +1121,18 @@ index 0000000..4284211
 +  return result;
 +}
 diff --git a/src/config.ts b/src/config.ts
-index ee0177a..a6e0c64 100644
+index ee0177a..58e1d14 100644
 --- a/src/config.ts
 +++ b/src/config.ts
-@@ -25,6 +25,8 @@ export interface KernelConfigInput {
+@@ -15,6 +15,7 @@
+  */
+
+ import { defaultConfig, type Config } from 'acp-kernel'
++import type { AcpWindow } from './window.ts'
+
+ /** The kernel-facing knobs shared by the nudge path and the compress tool. */
+ export interface KernelConfigInput {
+@@ -25,6 +26,8 @@ export interface KernelConfigInput {
    readonly nudgeMaxContextLimitPct?: number
    /** Emergency nudge threshold (bypasses per-turn dedup; capped at 3 injections per user turn — issue #108). Kernel default: 0.95. */
    readonly nudgeEmergencyThresholdPct?: number
@@ -1050,7 +1141,7 @@ index ee0177a..a6e0c64 100644
    /** Any other acp-kernel Config override (the billion-context-pi escape hatch). */
    readonly coreOverrides?: Partial<Config>
  }
-@@ -40,6 +42,10 @@ export function kernelConfigFor(input: KernelConfigInput): Config {
+@@ -40,6 +43,10 @@ export function kernelConfigFor(input: KernelConfigInput): Config {
    if (input.nudgeMaxContextLimitPct !== undefined) nudgePatch.maxContextLimitPct = input.nudgeMaxContextLimitPct
    if (input.nudgeEmergencyThresholdPct !== undefined) nudgePatch.emergencyThresholdPct = input.nudgeEmergencyThresholdPct
 
@@ -1061,8 +1152,40 @@ index ee0177a..a6e0c64 100644
    const overrides: Partial<Config> = { ...input.coreOverrides }
    if (Object.keys(nudgePatch).length > 0 || input.coreOverrides?.nudge) {
      // The engine always ships explicit pct defaults (0.70/0.85, see
+@@ -56,3 +63,31 @@ export function kernelConfigFor(input: KernelConfigInput): Config {
+   }
+   return defaultConfig(input.modelContextLimit, overrides)
+ }
++
++/** Use the full catalog window only for nudge thresholds. */
++export function nudgePolicyForWindow(input: KernelConfigInput, window: AcpWindow) {
++  const config = kernelConfigFor({ ...input, modelContextLimit: window.limit })
++  const limit = window.source === 'auto' || window.source === 'projection'
++    ? window.rawLimit ?? window.limit
++    : config.modelContextLimit
++  const maxPct = config.nudge.maxContextLimitPct
++  if (limit === config.modelContextLimit) return { config, limit, maxPct }
++  // The pinned kernel compares usage and derives growth/benefit/truncation
++  // from one input budget. Translate only the three waterlines into that
++  // budget's units: input/budget >= pct*fullWindow/budget. A translated
++  // fraction above 1 is intentional; the original threshold is still <= 1.
++  const translate = (pct: number) => pct * limit / config.modelContextLimit
++  return {
++    config: {
++      ...config,
++      nudge: {
++        ...config.nudge,
++        minContextLimitPct: translate(config.nudge.minContextLimitPct),
++        maxContextLimitPct: translate(maxPct),
++        emergencyThresholdPct: translate(config.nudge.emergencyThresholdPct),
++      },
++    },
++    limit,
++    maxPct,
++  }
++}
 diff --git a/src/nudge.ts b/src/nudge.ts
-index 4fc05b5..17e67b6 100644
+index 4fc05b5..a0b564a 100644
 --- a/src/nudge.ts
 +++ b/src/nudge.ts
 @@ -20,6 +20,8 @@ import {
@@ -1074,6 +1197,15 @@ index 4fc05b5..17e67b6 100644
  import type { Agent } from '@deepseek-ai/dsh-agent'
  import { AcpStateStore } from './state.ts'
  import { allLogMessages, eventsToCoreMessages, isCheckpointNode, surfaceEventsOf } from './messages.ts'
+@@ -34,7 +36,7 @@ import {
+ } from './region.ts'
+ import { mediaPriceViaMeter } from './host-tokens.ts'
+ import { sessionEventsOf } from './session-events.ts'
+-import { kernelConfigFor, type KernelConfigInput } from './config.ts'
++import { nudgePolicyForWindow, type KernelConfigInput } from './config.ts'
+ import { DEFAULT_RESOLVED, renderTemplate, type ResolvedPrompts } from './prompts.ts'
+
+ /**
 @@ -63,6 +65,8 @@ export interface NudgeEnvironment extends KernelConfigInput {
    readonly store: AcpStateStore
    /** Resolved prompt templates (optional: falls back to DEFAULT_RESOLVED). */
@@ -1161,17 +1293,28 @@ index 4fc05b5..17e67b6 100644
  ): NudgeOutcome | null {
    const session = agent.session
    const state = env.store.stateFor(session)
-@@ -292,7 +298,8 @@ export function buildNudge(
+@@ -292,8 +298,10 @@ export function buildNudge(
    const coreMessages = allLogMessages(session)
    const surfaceEvents = surfaceEventsOf(session)
    const surfaceMessages = eventsToCoreMessages(surfaceEvents)
 -  const tokenCount = measuredTokenCount(agent, surfaceMessages)
+-  const config = kernelConfigFor(env)
 +  const reading = readPressure(agent, surfaceMessages, env.calibration, context?.selection, context?.pending)
 +  const tokenCount = reading.tokens
-   const config = kernelConfigFor(env)
++  const window = context?.window ?? { source: 'explicit' as const, limit: env.modelContextLimit }
++  const { config, limit: nudgeLimit } = nudgePolicyForWindow(env, window)
    const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount })
    env.store.set(session, turn.state)
-@@ -349,8 +356,13 @@ export function buildNudge(
+
+@@ -342,15 +350,22 @@ export function buildNudge(
+   }
+
+   const text = buildNudgeText(
+-    nudge,
++    { ...nudge, contextUsage: tokenCount / nudgeLimit },
+     emergency,
+     session,
+     kernelRangeViewOf(nudge, turn.state),
      env.prompts,
      mediaPriceOf,
    )
@@ -1179,10 +1322,12 @@ index 4fc05b5..17e67b6 100644
 +  const recommendation = wording ?? (emergency
 +    ? 'Compress now if safe ranges are available. Strongly prefer a few large, already-consumed ranges in one batch so the estimated occupied context drops substantially and leaves headroom. Keep material still needed verbatim; if no large safe ranges remain, do not force a low-yield fold.'
 +    : 'Strongly prefer a few large, already-consumed ranges in one batch. Aim for a substantial drop in estimated occupied context and leave headroom for the next work; do not stop at a token-sized cleanup if larger safe ranges are available. Keep material still needed verbatim.')
-+  const feedback = pressureLine(reading, context?.window ?? { source: 'explicit', limit: env.modelContextLimit })
++  const feedback = pressureLine(reading, window)
++  const basis = nudgeLimit === window.limit ? ''
++    : `\nNudge thresholds use the full ${nudgeLimit.toLocaleString('en-US')}-token context window, not the available input budget.`
    const message = createUserMessage({
 -    content: [{ type: 'text', text }],
-+    content: [{ type: 'text', text: `${text}\n\n${feedback}\n${recommendation}` }],
++    content: [{ type: 'text', text: `${text}\n\n${feedback}${basis}\n${recommendation}` }],
      // V4 producer kind (issue #163): DSH ≥0.1.7's V4 admission rejects the
      // legacy wrapper shape `{ kind: 'plugin', plugin: … }` outright (a wedged
      // batch fails the NEXT turn with "format v4 message requires a

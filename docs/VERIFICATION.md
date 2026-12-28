@@ -1,5 +1,11 @@
 # Verification and privacy notes
 
+## v0.4.6: full-window ACP nudge thresholds
+
+- The generated adapter tests exercise the pinned kernel at the min, max and emergency boundaries for a 1,050,000-token window with 128,000 reserved for output. They also cover explicit and fallback limits, a route with half its window reserved, and the unchanged input-budget feedback, pressure benefit floor and truncation config.
+- The vendor engine rebuilt byte-identically from two clean extractions of the pinned archive. The kernel snapshot, host compatibility range and event/log formats are unchanged.
+- DSH `0.4.0-rc.1` and `0.3.0-rc.5` isolated Web fixtures passed the full regression on Node `24.22.3` with a loopback fake provider. Both status surfaces distinguish the 128,000-token nudge basis from the 125,952-token input budget. Also covered: settings and shortcuts, live stock/ACP switching, projections, T1–T3, ordinary fork and cold reopen, confirmed overflow recovery, invalid-ledger refusal, and usage calibration. No Desktop profile or real provider was used.
+
 ## v0.4.4: DSH 0.4.0-rc.1
 
 - Installed the packaged candidate on isolated DSH `0.4.0-rc.1` and `0.3.0-rc.5` Web hosts (Node `24.22.3`, loopback fake provider). `--rpc-check --shortcuts-check`, `--tiers --wire-check`, `--reopen` and `--pressure-check` passed on both: five managed presets, live stock/ACP switching, settings and shortcut RPC, monitor/usage/pressure projections, T1–T3, ordinary fork and cold reopen, confirmed overflow recovery, invalid-ledger refusal, and calibration. This does not cover Desktop rendering or a real provider.

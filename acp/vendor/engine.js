@@ -9800,6 +9800,26 @@ function kernelConfigFor(input) {
   }
   return defaultConfig(input.modelContextLimit, overrides);
 }
+function nudgePolicyForWindow(input, window) {
+  const config = kernelConfigFor({ ...input, modelContextLimit: window.limit });
+  const limit = window.source === "auto" || window.source === "projection" ? window.rawLimit ?? window.limit : config.modelContextLimit;
+  const maxPct = config.nudge.maxContextLimitPct;
+  if (limit === config.modelContextLimit) return { config, limit, maxPct };
+  const translate = (pct2) => pct2 * limit / config.modelContextLimit;
+  return {
+    config: {
+      ...config,
+      nudge: {
+        ...config.nudge,
+        minContextLimitPct: translate(config.nudge.minContextLimitPct),
+        maxContextLimitPct: translate(maxPct),
+        emergencyThresholdPct: translate(config.nudge.emergencyThresholdPct)
+      }
+    },
+    limit,
+    maxPct
+  };
+}
 
 // src/nudge.ts
 import { createUserMessage as createUserMessage2 } from "@deepseek-ai/dsh-llm";
@@ -10275,7 +10295,8 @@ function buildNudge(agent, env, lastNudgeTurn, emergencyNudges, onEmergencyCapHi
   const surfaceMessages = eventsToCoreMessages(surfaceEvents);
   const reading = readPressure(agent, surfaceMessages, env.calibration, context?.selection, context?.pending);
   const tokenCount = reading.tokens;
-  const config = kernelConfigFor(env);
+  const window = context?.window ?? { source: "explicit", limit: env.modelContextLimit };
+  const { config, limit: nudgeLimit } = nudgePolicyForWindow(env, window);
   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount });
   env.store.set(session, turn.state);
   const nudge = turn.nudge;
@@ -10303,7 +10324,7 @@ function buildNudge(agent, env, lastNudgeTurn, emergencyNudges, onEmergencyCapHi
     }
   }
   const text = buildNudgeText(
-    nudge,
+    { ...nudge, contextUsage: tokenCount / nudgeLimit },
     emergency,
     session,
     kernelRangeViewOf(nudge, turn.state),
@@ -10312,11 +10333,13 @@ function buildNudge(agent, env, lastNudgeTurn, emergencyNudges, onEmergencyCapHi
   );
   const wording = emergency ? env.nudgeMessages?.emergency : env.nudgeMessages?.normal;
   const recommendation = wording ?? (emergency ? "Compress now if safe ranges are available. Strongly prefer a few large, already-consumed ranges in one batch so the estimated occupied context drops substantially and leaves headroom. Keep material still needed verbatim; if no large safe ranges remain, do not force a low-yield fold." : "Strongly prefer a few large, already-consumed ranges in one batch. Aim for a substantial drop in estimated occupied context and leave headroom for the next work; do not stop at a token-sized cleanup if larger safe ranges are available. Keep material still needed verbatim.");
-  const feedback = pressureLine(reading, context?.window ?? { source: "explicit", limit: env.modelContextLimit });
+  const feedback = pressureLine(reading, window);
+  const basis = nudgeLimit === window.limit ? "" : `
+Nudge thresholds use the full ${nudgeLimit.toLocaleString("en-US")}-token context window, not the available input budget.`;
   const message = createUserMessage2({
     content: [{ type: "text", text: `${text}
 
-${feedback}
+${feedback}${basis}
 ${recommendation}` }],
     // V4 producer kind (issue #163): DSH ≥0.1.7's V4 admission rejects the
     // legacy wrapper shape `{ kind: 'plugin', plugin: … }` outright (a wedged
@@ -10709,7 +10732,7 @@ async function handleCompress(env, args, exec) {
   const reading = readPressure(agent, surfaceMessages, env.calibration);
   const tokenCount = reading.tokens;
   const window = await resolveEffectiveWindow(env, agent);
-  const config = kernelConfigFor({ ...env, modelContextLimit: window.limit });
+  const { config } = nudgePolicyForWindow(env, window);
   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount });
   env.store.set(session, turn.state);
   const byRaw = turn.state.messageRefs.byRaw;
@@ -11068,7 +11091,7 @@ async function handleStatus(env, rawArgs, exec) {
   const reading = readPressure(agent, surfaceMessages, env.calibration);
   const tokenCount = reading.tokens;
   const window = await resolveEffectiveWindow(env, agent);
-  const config = kernelConfigFor({ ...env, modelContextLimit: window.limit });
+  const { config, limit: nudgeLimit } = nudgePolicyForWindow(env, window);
   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount });
   const statusMessages = eventsToCoreMessages(
     surface.filter((event) => isCheckpointNode(event) === false),
@@ -11079,7 +11102,9 @@ async function handleStatus(env, rawArgs, exec) {
   if (args.scope === void 0) {
     const nudge = turn.nudge;
     if (nudge !== void 0) {
-      lines.push("", `Nudge: ${nudge.shouldInject ? "ACTIVE" : "idle"} \u2014 ${nudge.reason}`);
+      const basis = nudgeLimit === config.modelContextLimit ? "" : `
+Nudge threshold basis: ${nudgeLimit.toLocaleString("en-US")} tokens, without output reservation (reason usage is relative to the input budget).`;
+      lines.push("", `Nudge: ${nudge.shouldInject ? "ACTIVE" : "idle"} \u2014 ${nudge.reason}${basis}`);
     }
     const checkpointRows = blockRegistry(session).filter((entry) => entry.active && entry.summarySeq !== null).map((entry) => `${entry.kernelBlockId} \u2192 seq ${entry.summarySeq}`);
     if (checkpointRows.length > 0) {
@@ -11394,16 +11419,17 @@ async function statusText(env, agent) {
     lines.push(`  \u26A0 window auto-detection failed \u2014 using the ${limit} fallback (change modelContextLimit or autoModelContextLimit via /acp-prune config \u2014 or restart \u2014 to re-probe)`);
   }
   const state = structuredClone(env.store.stateFor(session));
-  const config = kernelConfigFor({ ...env, modelContextLimit: limit });
+  const { config, limit: nudgeLimit, maxPct } = nudgePolicyForWindow(env, window);
+  if (nudgeLimit !== limit) lines.push(`  nudge threshold basis: ${nudgeLimit.toLocaleString("en-US")} tokens, without output reservation`);
   const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount: estimated });
   const nudge = turn.nudge;
   if (nudge !== void 0) {
     const label = nudge.shouldInject ? nudge.tier !== null ? `ACTIVE [T${nudge.tier}]` : "ACTIVE" : "idle";
-    lines.push(`  nudge: ${label} \u2014 ${nudge.reason}`);
+    const reasonBasis = nudgeLimit === config.modelContextLimit ? "" : " (reason usage is relative to the input budget)";
+    lines.push(`  nudge: ${label} \u2014 ${nudge.reason}${reasonBasis}`);
     if (!nudge.shouldInject) {
-      const maxPct = config.nudge.maxContextLimitPct;
-      const toNudge = Math.max(0, Math.round(maxPct * limit - estimated));
-      lines.push(`  next nudge: ~${toNudge.toLocaleString()} tokens to go (usage ${Math.round(nudge.contextUsage * 100)}% \u2192 ${Math.round(maxPct * 100)}% line)`);
+      const toNudge = Math.max(0, Math.round(maxPct * nudgeLimit - estimated));
+      lines.push(`  next nudge: ~${toNudge.toLocaleString()} tokens to go (threshold-basis usage ${Math.round(estimated / nudgeLimit * 100)}% \u2192 ${Math.round(maxPct * 100)}% line)`);
     }
   }
   for (const block of ledger) {
@@ -12038,7 +12064,7 @@ var AcpCompactionEngine = class extends CompactionEngine {
         const window = await this.windowFor(payload.agent, payload.modelSelection);
         return buildNudge(
           payload.agent,
-          { ...env, modelContextLimit: window.limit },
+          env,
           this.lastNudgeTurn,
           this.emergencyNudges,
           () => {
@@ -12155,13 +12181,10 @@ var AcpCompactionEngine = class extends CompactionEngine {
    * probe failures cached too) and finally to DEFAULT_CONTEXT_WINDOW when
    * auto-detection is disabled or unavailable. On the auto-detected paths the
    * adapter's per-request output cap is then SUBTRACTED from the window
-   * (applyReservation): every downstream usage computation must run against
-   * the SUSTAINABLE input budget (window minus output reservation), not the
-   * raw window — a 96K window with a 16K cap carries at most 80K of input,
-   * so the raw denominator understates usage by cap/window (≈17% there, and
-   * far worse on short-window models). An explicit limit keeps the operator's
-   * exact value (they own the denominator); a failed probe keeps the raw
-   * fallback.
+   * (applyReservation), retaining both the input budget and the raw window.
+   * Only nudge thresholds use the raw window; other budget consumers still
+   * use the input budget. An explicit limit keeps the operator's exact value;
+   * a failed probe keeps the fallback.
    */
   async windowFor(agent, selection) {
     const live = this.readSettingsSource();
@@ -12234,9 +12257,9 @@ var AcpCompactionEngine = class extends CompactionEngine {
   }
   /**
    * Subtract the output reservation from a resolved window: `limit` becomes
-   * the SUSTAINABLE input budget (`rawLimit - outputReserved`) that every
-   * downstream usage computation (nudge tiers, truncate, growth) measures
-   * against. No-op when the cap is unknown or not smaller than the window
+   * the SUSTAINABLE input budget (`rawLimit - outputReserved`) for occupancy
+   * feedback and kernel budgets. Nudge waterlines use `rawLimit` separately.
+   * No-op when the cap is unknown or not smaller than the window
    * (degenerate config) — the raw-window behavior is preserved.
    */
   applyReservation(window, cap) {
@@ -12262,7 +12285,7 @@ var AcpCompactionEngine = class extends CompactionEngine {
     const surfaceMessages = eventsToCoreMessages(surfaceEventsOf(session));
     const tokenCount = readPressure(agent, surfaceMessages, this.env.calibration, routeFor(agent)).tokens;
     const window = await this.windowFor(agent, routeFor(agent));
-    const config = kernelConfigFor({ ...this.env, modelContextLimit: window.limit });
+    const { config } = nudgePolicyForWindow(this.env, window);
     const turn = this.kernel.processTurn({ messages: coreMessages, state, config, tokenCount, renderTags: "none" });
     this.store.set(session, turn.state);
     const byRaw = turn.state.messageRefs.byRaw;
