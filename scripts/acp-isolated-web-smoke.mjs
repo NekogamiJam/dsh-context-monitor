@@ -263,7 +263,7 @@ try {
       const overview=receipt(await useTool(agent,'acp_status',{scope:'compressed'}));
       assert.match(overview,/Estimated input occupancy: .*\(\d+%\).*\[calibrated\]/);
       const diagnostic=matchedNudge ? '' : (await execute(agent,'/acp-prune status')).result.text;
-      assert.match(matchedNudge??'',/Estimated input occupancy: .*\(\d+%\).*last settled input/,`pressure gate did not emit calibrated normal occupancy: ${JSON.stringify(nudges.map(n=>n.split('\n').filter(line=>line.includes('occupancy')||line.includes('Fixture-specific')||line.includes('Compress now'))))}\n${diagnostic}`);
+      assert.match(matchedNudge??'',/Estimated context occupancy \(configured limit\): [\d,]+ \/ 52,000 tokens \(\d+%\).*last settled input/,`pressure gate did not emit calibrated normal occupancy: ${JSON.stringify(nudges.map(n=>n.split('\n').filter(line=>line.includes('occupancy')||line.includes('Fixture-specific')||line.includes('Compress now'))))}\n${diagnostic}`);
       const start=original.find(e=>e.type==='user/message'&&JSON.stringify(e.data.content).includes(marker)).seq;
       const end=original.find(e=>e.seq>start&&e.type==='assistant/message').seq;
       const compacted=receipt(await useTool(agent,'compress',{content:[{startSeq:start,endSeq:end,summary:'Synthetic calibration source is now summarized. '.repeat(4)}]}));

@@ -9,9 +9,9 @@ const engine=readFileSync(new URL('../acp/vendor/engine.js',import.meta.url),'ut
 const start=engine.indexOf('var matches =',engine.indexOf('// src/pressure-calibration.ts'));
 const end=engine.indexOf('// src/prompts.ts',start);
 assert.ok(start>=0&&end>start);
-const {billedInput,nextPressureAnchor,calibratedTokens,PressureCalibration,pressureLine}=new Function(
+const {billedInput,nextPressureAnchor,calibratedTokens,PressureCalibration,pressureLine,nudgePressureFeedback}=new Function(
   'isDeepStrictEqual','defaultCountTokens','eventAtOf','liveRoute','selectedRoute',
-  `${engine.slice(start,end)}; return {billedInput,nextPressureAnchor,calibratedTokens,PressureCalibration,pressureLine};`,
+  `${engine.slice(start,end)}; return {billedInput,nextPressureAnchor,calibratedTokens,PressureCalibration,pressureLine,nudgePressureFeedback};`,
 )(isDeepStrictEqual,text=>Math.ceil(text.length/4),(session,seq)=>session.events.get(seq),agent=>agent.route,agent=>agent.selected);
 
 const policyStart=engine.indexOf('function kernelConfigFor(');
@@ -211,4 +211,28 @@ test('pressure feedback reports the known budget without clamping actual overage
   const fallback=pressureLine(reading,{source:'default',limit:128000});
   assert.match(fallback,/input budget unknown/);
   assert.doesNotMatch(fallback,/%/);
+});
+
+test('injected nudge shows the full context first and the available input budget as a separate note',()=>{
+  const reading={tokens:146693,source:'host projection'};
+  const window={source:'projection',limit:917504,rawLimit:1048576,outputReserved:131072};
+  const {limit}=nudgePolicyForWindow(balanced,window);
+  assert.equal(nudgePressureFeedback(reading,window,limit),[
+    'Estimated context occupancy: 146,693 / 1,048,576 tokens (14%) [host projection].',
+    'Input budget after reserving 131,072 output tokens: 917,504 tokens.',
+  ].join('\n'));
+  assert.match(pressureLine(reading,window),/146,693 \/ 917,504 tokens available \(16%\)/);
+  const nudge=engine.slice(engine.indexOf('function buildNudge('),engine.indexOf('function buildNudgeText('));
+  assert.match(nudge,/const feedback = nudgePressureFeedback\(reading, window, nudgeLimit\)/);
+  assert.doesNotMatch(nudge,/Nudge thresholds use the full/);
+});
+
+test('nudge copy distinguishes configured limits and never presents a fallback as a measured window',()=>{
+  const reading={tokens:63000,source:'calibrated',lastInput:60000};
+  assert.equal(nudgePressureFeedback(reading,{source:'explicit',limit:60000},60000),
+    'Estimated context occupancy (configured limit): 63,000 / 60,000 tokens (105%) [calibrated]; last settled input 60,000 tokens.');
+  assert.equal(nudgePressureFeedback(reading,{source:'default',limit:128000},128000),
+    'Estimated context occupancy: 63,000 / context window unknown [calibrated]; last settled input 60,000 tokens.');
+  assert.equal(nudgePressureFeedback(reading,{source:'auto',limit:100000},100000),
+    'Estimated context occupancy: 63,000 / 100,000 tokens (63%) [calibrated]; last settled input 60,000 tokens.');
 });

@@ -10044,11 +10044,18 @@ function pressurePercentage(reading, window) {
   if (window.source === "default" || !Number.isFinite(window.limit) || window.limit <= 0) return "unknown";
   return `${Math.round(100 * reading.tokens / window.limit)}%`;
 }
-function pressureLine(reading, window, label = "Estimated input occupancy") {
+function pressureLine(reading, window, label = "Estimated input occupancy", kind = "input") {
   const pct2 = pressurePercentage(reading, window);
-  const budget = pct2 === "unknown" ? `input budget unknown` : `${window.limit.toLocaleString("en-US")} tokens available (${pct2})`;
+  const budget = pct2 === "unknown" ? kind === "input" ? "input budget unknown" : "context window unknown" : `${window.limit.toLocaleString("en-US")} tokens${kind === "input" ? " available" : ""} (${pct2})`;
   const sample = reading.lastInput === void 0 ? "" : `; last settled input ${reading.lastInput.toLocaleString("en-US")} tokens`;
   return `${label}: ${reading.tokens.toLocaleString("en-US")} / ${budget} [${reading.source}]${sample}.`;
+}
+function nudgePressureFeedback(reading, window, fullLimit) {
+  const label = window.source === "explicit" ? "Estimated context occupancy (configured limit)" : "Estimated context occupancy";
+  const occupancy = pressureLine(reading, { ...window, limit: fullLimit }, label, "context");
+  if (window.outputReserved === void 0 || fullLimit === window.limit) return occupancy;
+  return `${occupancy}
+Input budget after reserving ${window.outputReserved.toLocaleString("en-US")} output tokens: ${window.limit.toLocaleString("en-US")} tokens.`;
 }
 
 // src/prompts.ts
@@ -10333,13 +10340,11 @@ function buildNudge(agent, env, lastNudgeTurn, emergencyNudges, onEmergencyCapHi
   );
   const wording = emergency ? env.nudgeMessages?.emergency : env.nudgeMessages?.normal;
   const recommendation = wording ?? (emergency ? "Compress now if safe ranges are available. Strongly prefer a few large, already-consumed ranges in one batch so the estimated occupied context drops substantially and leaves headroom. Keep material still needed verbatim; if no large safe ranges remain, do not force a low-yield fold." : "Strongly prefer a few large, already-consumed ranges in one batch. Aim for a substantial drop in estimated occupied context and leave headroom for the next work; do not stop at a token-sized cleanup if larger safe ranges are available. Keep material still needed verbatim.");
-  const feedback = pressureLine(reading, window);
-  const basis = nudgeLimit === window.limit ? "" : `
-Nudge thresholds use the full ${nudgeLimit.toLocaleString("en-US")}-token context window, not the available input budget.`;
+  const feedback = nudgePressureFeedback(reading, window, nudgeLimit);
   const message = createUserMessage2({
     content: [{ type: "text", text: `${text}
 
-${feedback}${basis}
+${feedback}
 ${recommendation}` }],
     // V4 producer kind (issue #163): DSH ≥0.1.7's V4 admission rejects the
     // legacy wrapper shape `{ kind: 'plugin', plugin: … }` outright (a wedged

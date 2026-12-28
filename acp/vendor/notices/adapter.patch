@@ -1185,14 +1185,14 @@ index ee0177a..58e1d14 100644
 +  }
 +}
 diff --git a/src/nudge.ts b/src/nudge.ts
-index 4fc05b5..a0b564a 100644
+index 4fc05b5..2ef6e07 100644
 --- a/src/nudge.ts
 +++ b/src/nudge.ts
 @@ -20,6 +20,8 @@ import {
    type NudgeDecision,
  } from 'acp-kernel'
  import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
-+import { pressureLine, type PressureCalibration, type PressureReading } from './pressure-calibration.ts'
++import { nudgePressureFeedback, type PressureCalibration, type PressureReading } from './pressure-calibration.ts'
 +import { liveRoute, selectedRoute, type AcpWindow } from './window.ts'
  import type { Agent } from '@deepseek-ai/dsh-agent'
  import { AcpStateStore } from './state.ts'
@@ -1306,7 +1306,7 @@ index 4fc05b5..a0b564a 100644
    const turn = env.kernel.processTurn({ messages: coreMessages, state, config, tokenCount })
    env.store.set(session, turn.state)
 
-@@ -342,15 +350,22 @@ export function buildNudge(
+@@ -342,15 +350,20 @@ export function buildNudge(
    }
 
    const text = buildNudgeText(
@@ -1322,21 +1322,19 @@ index 4fc05b5..a0b564a 100644
 +  const recommendation = wording ?? (emergency
 +    ? 'Compress now if safe ranges are available. Strongly prefer a few large, already-consumed ranges in one batch so the estimated occupied context drops substantially and leaves headroom. Keep material still needed verbatim; if no large safe ranges remain, do not force a low-yield fold.'
 +    : 'Strongly prefer a few large, already-consumed ranges in one batch. Aim for a substantial drop in estimated occupied context and leave headroom for the next work; do not stop at a token-sized cleanup if larger safe ranges are available. Keep material still needed verbatim.')
-+  const feedback = pressureLine(reading, window)
-+  const basis = nudgeLimit === window.limit ? ''
-+    : `\nNudge thresholds use the full ${nudgeLimit.toLocaleString('en-US')}-token context window, not the available input budget.`
++  const feedback = nudgePressureFeedback(reading, window, nudgeLimit)
    const message = createUserMessage({
 -    content: [{ type: 'text', text }],
-+    content: [{ type: 'text', text: `${text}\n\n${feedback}${basis}\n${recommendation}` }],
++    content: [{ type: 'text', text: `${text}\n\n${feedback}\n${recommendation}` }],
      // V4 producer kind (issue #163): DSH ≥0.1.7's V4 admission rejects the
      // legacy wrapper shape `{ kind: 'plugin', plugin: … }` outright (a wedged
      // batch fails the NEXT turn with "format v4 message requires a
 diff --git a/src/pressure-calibration.ts b/src/pressure-calibration.ts
 new file mode 100644
-index 0000000..f7098c2
+index 0000000..3576296
 --- /dev/null
 +++ b/src/pressure-calibration.ts
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,201 @@
 +import { isDeepStrictEqual } from 'node:util'
 +import { defaultCountTokens } from 'acp-kernel'
 +import type { Agent, AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
@@ -1523,9 +1521,18 @@ index 0000000..f7098c2
 +  return `${Math.round(100 * reading.tokens / window.limit)}%`
 +}
 +
-+export function pressureLine(reading: PressureReading, window: AcpWindow, label = 'Estimated input occupancy'): string {
++export function pressureLine(reading: PressureReading, window: AcpWindow, label = 'Estimated input occupancy', kind: 'input' | 'context' = 'input'): string {
 +  const pct = pressurePercentage(reading, window)
-+  const budget = pct === 'unknown' ? `input budget unknown` : `${window.limit.toLocaleString('en-US')} tokens available (${pct})`
++  const budget = pct === 'unknown' ? (kind === 'input' ? 'input budget unknown' : 'context window unknown')
++    : `${window.limit.toLocaleString('en-US')} tokens${kind === 'input' ? ' available' : ''} (${pct})`
 +  const sample = reading.lastInput === undefined ? '' : `; last settled input ${reading.lastInput.toLocaleString('en-US')} tokens`
 +  return `${label}: ${reading.tokens.toLocaleString('en-US')} / ${budget} [${reading.source}]${sample}.`
++}
++
++/** Keep model-facing reminders separate from the input-budget tool receipts. */
++export function nudgePressureFeedback(reading: PressureReading, window: AcpWindow, fullLimit: number): string {
++  const label = window.source === 'explicit' ? 'Estimated context occupancy (configured limit)' : 'Estimated context occupancy'
++  const occupancy = pressureLine(reading, { ...window, limit: fullLimit }, label, 'context')
++  if (window.outputReserved === undefined || fullLimit === window.limit) return occupancy
++  return `${occupancy}\nInput budget after reserving ${window.outputReserved.toLocaleString('en-US')} output tokens: ${window.limit.toLocaleString('en-US')} tokens.`
 +}
