@@ -1,6 +1,6 @@
 # 上下文监控 / DSH context monitor
 
-**`dsh-context-monitor`** 提供只读监控，并可通过设置启用同包内置的 ACP 压缩后端（首装默认开启）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
+**`dsh-context-monitor`** 提供上下文监控，并默认通过同包内置的 ACP 后端接管压缩（首装默认开启，可在设置中停用）。不需另装 `billion-context-dsh`。内置后端使用 [acp-kernel](https://github.com/ranxianglei/acp-kernel) 与 [billion-context](https://github.com/ranxianglei/billion-context)，基于 [Kiva 的 DSH 适配](https://github.com/Kiva007/billion-context-dsh/tree/v0.2.272)。
 
 ## DSH 版本兼容性
 
@@ -35,7 +35,7 @@ v0.4.4 保留旧版本范围和已审查的两个 `0.4.0` alpha，并放宽至 *
 
 > 这是按当前界面布局绘制的静态示意图，并非用户会话截图；图中数值、趋势线、检查点与压缩记录均为虚构内容，不含账号、路径、会话标识或真实请求数据。
 
-这里的监控页展示脱离正文的元数据，只有在你主动点开某个块时才读取投影中保留的摘要正文（每块最多 4000 字符，且只在本页显示）。若在 **更多 → 设置 → 上下文监控** 启用了内置 ACP，独立的后端可执行压缩与恢复等操作，触发 ACP 提示或溢出处理。**不要同时启用其他上下文压缩插件。** 本插件不读取或迁移旧 bili 数据库。
+这里的监控页展示脱离正文的元数据，只有在你主动点开某个块时才读取投影中保留的摘要正文（每块最多 4000 字符，且只在本页显示）。内置 ACP 默认开启，可在 **更多 → 设置 → 上下文监控** 停用；启用时，后端可执行压缩与恢复等操作，触发 ACP 提示或溢出处理。**不要同时启用其他上下文压缩插件。** 本插件不读取或迁移旧 bili 数据库。
 
 三个 ACP 命令快捷项默认隐藏。可在 **更多 → 设置 → 上下文监控** 勾选 **显示 ACP 命令快捷项** 并应用。开启后，只有当前斜杠菜单显示 `/acp-prune` 时，才会一起显示 `status`、`compress` 和 `decompress`。
 
@@ -74,7 +74,7 @@ npm run check
 
 生产依赖固定 `zod 4.6.6`，ACP 所用 DSH 接口通过宿主 peer 获取；开发测试另用 `semver 7.8.5`。安装无需执行构建脚本。前端使用宿主 ModuleLoader 和 React，无 CDN 或 iframe。
 
-请通过插件管理器安装。本插件接管四个内置预设中的压缩后端和相应命令。自定义预设或其他压缩引擎可能与它冲突。
+请通过插件管理器安装。本插件接管内置预设（standard、ptc、minimal、cordis；0.3.0 线起还有 chat）中的压缩后端和相应命令。自定义预设或其他压缩引擎可能与它冲突。
 
 卸载／回退：在插件管理器停用或删除 **上下文监控** bundle，不会改写会话历史。若要恢复独立压缩插件，先确认内置后端已停用，再单独启用它。开发目录安装后被 profile 链接引用，**不要移动或删除该目录**。
 
@@ -83,6 +83,9 @@ npm run check
 实现和测试范围见 [验证记录](docs/VERIFICATION.md)。隔离假 provider 抓取验证了普通 fork 与重启后的首个请求使用压缩表层；这不等于真实 provider 的费用验证。监控面板中的块数不能证明出站行为，本插件也不是旧代理迁移器。
 
 ## 更新日志
+
+### v0.4.5
+- **文案统一**：README、插件描述与界面由旧的「只读监控」口径改为「上下文监控 + 内置 ACP 默认接管压缩」，并修正「可选 ACP」「四个内置预设」等与现状不符的表述。不改代码逻辑。
 
 ### v0.4.4
 - **适配 DSH `0.4.0-rc.1`**：兼容该版的 Schemastery `3.21.x`，保留五个内置预设的 ACP 接入；同线后续 RC 与正式 `0.4.0` 也可安装，既有宿主版本范围不变。

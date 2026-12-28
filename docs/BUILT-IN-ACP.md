@@ -1,6 +1,6 @@
 # 内置 Active Context Pruning（v0.3.4）
 
-上下文监控页的投影仍然只读。可选内置 ACP 是另一部分：它在启用时提供 `compress`、`decompress`、`search_context`、`acp_status`，使用 DSH 的原生表层替换与持久检查点。它不经 bili HTTP 代理，也不安装或调用独立 `billion-context-dsh` 包。
+上下文监控页的投影仍然只读。内置 ACP（默认开启）是另一部分：它提供 `compress`、`decompress`、`search_context`、`acp_status`，使用 DSH 的原生表层替换与持久检查点。它不经 bili HTTP 代理，也不安装或调用独立 `billion-context-dsh` 包。
 
 ## 兼容范围与升级
 

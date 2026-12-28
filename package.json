@@ -1,11 +1,11 @@
 {
   "name": "dsh-context-monitor",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "description": "DSH context and cache telemetry with a profile-wide, optional built-in Active Context Pruning engine.",
+  "description": "DSH context and cache monitoring with a built-in Active Context Pruning engine; compaction is taken over by default.",
   "type": "module",
   "license": "MIT",
   "repository": {
