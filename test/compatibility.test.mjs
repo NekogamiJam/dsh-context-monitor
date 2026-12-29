@@ -4,39 +4,34 @@ import {readFileSync} from 'node:fs';
 import semver from 'semver';
 const manifest=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 const range=manifest.engines.dsh;
-const dshPeers=Object.keys(manifest.peerDependencies).filter(name=>name.startsWith('@deepseek-ai/dsh-'));
+const peers=Object.entries(manifest.peerDependencies).filter(([name])=>name.startsWith('@deepseek-ai/dsh-'));
+const released=[
+  '0.3.0-alpha.1','0.3.0-rc.1','0.3.0-rc.2','0.3.0-rc.3','0.3.0-rc.4','0.3.0-rc.5',
+  '0.4.0-alpha.1','0.4.0-alpha.2','0.4.0-alpha.3','0.4.0-rc.1','0.4.0-rc.2','0.4.1-alpha.1',
+];
+const stable=['0.3.0','0.3.1','0.4.0','0.4.1','0.4.99'];
+const outside=['0.2.2-rc.5','0.2.3-alpha.4','0.2.99','0.5.0-0','0.5.0-alpha.1','0.5.0','1.0.0'];
 
-// Preserve the three prior lines and the audited alphas. The RC range admits
-// later 0.4.0 release candidates and the final release, not the next tuple.
-const RELEASED_0_2_2=['0.2.2-alpha.2','0.2.2-alpha.3','0.2.2-rc.1','0.2.2-rc.2','0.2.2-rc.3','0.2.2-rc.4','0.2.2-rc.5'];
-const RELEASED_0_2_3=['0.2.3-alpha.1','0.2.3-alpha.2','0.2.3-alpha.3','0.2.3-alpha.4'];
-const REVIEWED_0_3_0=['0.3.0-alpha.1','0.3.0-rc.1','0.3.0-rc.2','0.3.0-rc.3','0.3.0-rc.4','0.3.0-rc.5'];
-const INCLUDED=[...RELEASED_0_2_2,...RELEASED_0_2_3,...REVIEWED_0_3_0,'0.4.0-alpha.1','0.4.0-alpha.2','0.4.0-rc.1','0.4.0-rc.2','0.4.0'];
-const EXCLUDED=['0.1.7-rc.2','0.2.1-rc.5','0.2.4-alpha.1','0.2.4','0.3.1-alpha.1','0.3.1','0.4.0-alpha.3','0.4.0-beta.1','0.4.0-rc.0','0.4.1-alpha.1','0.4.1','0.5.0-rc.1','1.0.0'];
-const RANGE='>=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.2.4-0 || >=0.3.0-0 <0.3.1-0 || 0.4.0-alpha.1 || 0.4.0-alpha.2 || >=0.4.0-rc.1 <0.4.1-0';
-
-test('retains the established host ranges and opens the 0.4.0 RC and stable band',()=>{
-  assert.ok(semver.validRange(range));
-  assert.equal(range,RANGE);
-  for(const version of INCLUDED)assert.equal(semver.satisfies(version,range),true,version);
-  for(const version of EXCLUDED)assert.equal(semver.satisfies(version,range),false,version);
+test('uses the exact DSH fence with the host’s prerelease matching semantics',()=>{
+  assert.equal(range,'>=0.3.0-0 <0.5.0-0');
+  const accepts=version=>semver.satisfies(version,range,{includePrerelease:true});
+  for(const v of [...released,...stable,'0.3.0-0','0.3.1-alpha.1','0.4.42-beta.2'])assert.equal(accepts(v),true,v);
+  for(const v of outside)assert.equal(accepts(v),false,v);
+  assert.equal(semver.satisfies('0.4.1-alpha.1',range),false,'ordinary npm peer matching is not DSH admission');
 });
 
-test('every direct DSH peer follows the same host range',()=>{
-  assert.ok(dshPeers.length>=6,`expected >=6 dsh peers, got ${dshPeers.length}`);
-  for(const peer of dshPeers){
-    const peerRange=manifest.peerDependencies[peer];
-    assert.ok(semver.validRange(peerRange),peer);
-    assert.equal(peerRange,range,`${peer} must track the host range`);
-    for(const version of INCLUDED)assert.equal(semver.satisfies(version,peerRange),true,`${peer}@${version}`);
-    for(const version of EXCLUDED)assert.equal(semver.satisfies(version,peerRange),false,`${peer}@${version}`);
+test('all actual DSH peer packages accept the published prereleases under ordinary npm matching',()=>{
+  assert.equal(peers.length,7);
+  for(const [name,peerRange] of peers){
+    for(const v of [...released,...stable])assert.equal(semver.satisfies(v,peerRange),true,`${name}@${v}`);
+    for(const v of outside)assert.equal(semver.satisfies(v,peerRange),false,`${name}@${v}`);
   }
 });
 
-test('Schemastery admits the legacy lines and the RC host’s 3.21.x stable line',()=>{
-  const range=manifest.peerDependencies['@deepseek-ai/schemastery'];
-  for(const version of ['3.18.6-alpha.1','3.18.6-alpha.2','3.19.0','3.20.0-alpha.1','3.20.0-alpha.3','3.20.0','3.20.1','3.20.2-alpha.3','3.20.2-alpha.4','3.20.2','3.21.0','3.21.1'])assert.equal(semver.satisfies(version,range),true,version);
-  for(const version of ['3.18.0','3.20.2-alpha.2','3.20.3-alpha.1','3.21.0-alpha.1','3.22.0','4.0.0'])assert.equal(semver.satisfies(version,range),false,version);
+test('Schemastery covers the reviewed 3.20.x and 3.21.x host ABIs without the retired 3.18/3.19 lines',()=>{
+  const schema=manifest.peerDependencies['@deepseek-ai/schemastery'];
+  for(const v of ['3.20.0-alpha.4','3.20.0','3.20.1','3.20.2-alpha.3','3.20.2-alpha.4','3.20.2','3.21.0','3.21.1-alpha.1','3.21.1'])assert.equal(semver.satisfies(v,schema),true,v);
+  for(const v of ['3.18.6-alpha.2','3.19.0','3.22.0-alpha.1','3.22.0','4.0.0'])assert.equal(semver.satisfies(v,schema),false,v);
 });
 
 test('lockfile root host range and peers match manifest',()=>{
@@ -44,31 +39,4 @@ test('lockfile root host range and peers match manifest',()=>{
   assert.equal(lock.packages[''].engines.dsh,range);
   assert.equal(lock.packages[''].version,manifest.version);
   assert.deepEqual(lock.packages[''].peerDependencies,manifest.peerDependencies);
-});
-
-test('composition version gates treat the 0.2.3-* and 0.3.0-* lines alike',()=>{
-  // The alpha-line adaptation rows (tool-cordis, ptc customSkillDirs, ptc
-  // plugin-manager tools) must fire on BOTH modern prerelease lines: the
-  // 0.3.0-line preset files are shape-identical to 0.2.3-alpha.4. A bare
-  // startsWith('0.2.3-') without its 0.3.0- companion silently applies the
-  // rc.5 branch on 0.3.0 hosts.
-  // Every version gate line must treat BOTH modern prerelease lines alike:
-  // each line carrying startsWith('0.2.3-') also carries startsWith('0.3.0-').
-  // Standalone startsWith('0.3.0-') lines (preset-chat, preset orders) have no
-  // old-line equivalent by design.
-  const patch=readFileSync(new URL('../cordis.patch.yml',import.meta.url),'utf8');
-  const lines=patch.split('\n');
-  const oldLines=lines.filter(line=>line.includes("startsWith('0.2.3-')"));
-  assert.ok(oldLines.length>=4,`expected >=4 old-line gate lines, got ${oldLines.length}`);
-  for(const line of oldLines)assert.ok(line.includes("startsWith('0.3.0-')"),`old-line gate without 0.3.0- companion: ${line.trim().slice(0,120)}`);
-});
-
-test('rc.5 remains the only desktop-verified host; rc.1 claims are fixture-scoped',()=>{
-  const docs=readFileSync(new URL('../docs/COMPATIBILITY.md',import.meta.url),'utf8');
-  // The widened range must never be described as full runtime support.
-  assert.match(docs,/0\.2\.2-rc\.5/);
-  assert.match(docs,/未在任何 DSH 0\.2\.3-\* Host 实测|0\.2\.3-\* 没有.*实测/);
-  // 0.3.0-rc.1 evidence comes from the isolated fake-provider fixture only.
-  assert.match(docs,/0\.3\.0-rc\.1[^\n]*冒烟/);
-  assert.match(docs,/未在任何 DSH 0\.3\.0-\* Desktop 实测|桌面实机[^。\n]*仍只在 0\.2\.2-rc\.5/);
 });

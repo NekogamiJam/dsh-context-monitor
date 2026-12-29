@@ -1,5 +1,11 @@
 # Verification and privacy notes
 
+## v0.4.8: DSH 0.3.x and 0.4.x
+
+- Core and cold-reopen suites ran on all 12 DSH builds published within the fence at release time: `0.3.0-alpha.1`, `0.3.0-rc.1`–`rc.5`, `0.4.0-alpha.1`–`alpha.3`, `0.4.0-rc.1`–`rc.2`, and `0.4.1-alpha.1`. These checks cover the shipped preset cohort, live ACP/stock switching, the chat tool allowlist where shipped, monitoring projections, T1–T3, ordinary fork, provider-confirmed overflow, and invalid-ledger refusal.
+- Settings/shortcut RPC and pressure/calibration suites also passed on `0.3.0-alpha.1`, `0.3.0-rc.5`, `0.4.0-rc.2` and `0.4.1-alpha.1`. The last build keeps `ptc` as default, `standard` as legacy, `minimal` hidden, and the host's `cordis` alias and native CUA tool.
+- Runs used isolated Web profiles on Node `24.22.3` and a loopback fake provider. The host's actual admission function accepted the in-range prereleases and rejected the tested 0.2.x and 0.5.x boundaries without exemptions. No Desktop rendering, real provider, or unpublished DSH version was tested.
+
 ## v0.4.6: full-window ACP nudge thresholds
 
 - The generated adapter tests exercise the pinned kernel at the min, max and emergency boundaries for a 1,050,000-token window with 128,000 reserved for output. They also cover explicit and fallback limits, a route with half its window reserved, and the unchanged input-budget feedback, pressure benefit floor and truncation config.

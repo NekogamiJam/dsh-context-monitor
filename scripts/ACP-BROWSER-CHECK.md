@@ -1,13 +1,13 @@
 # 隔离浏览器验收
 
-**仅供本机隔离测试。** 已有的测试宿主位于开发工作树的 `artifacts/rc5-fake-provider-host/`；不要在生产 Desktop 启用候选。以下操作不需要模型账号或 API 密钥。先退出用过同一测试 home 的其他测试进程。
+**仅供本机隔离测试。** 先在开发工作树的 `artifacts/modern-fake-provider-host/` 准备一套受支持的 DSH npm 宿主和隔离 Web profile，使用候选包；不要在生产 Desktop 启用候选。以下操作不需要模型账号或 API 密钥。先退出用过同一测试 home 的其他测试进程。
 
 ## 打开测试页面
 
 在开发工作树根目录打开一个临时 PowerShell 窗口，运行：
 
 ```powershell
-$root = (Resolve-Path -LiteralPath 'artifacts/rc5-fake-provider-host').Path
+$root = (Resolve-Path -LiteralPath 'artifacts/modern-fake-provider-host').Path
 $overlay = (Resolve-Path -LiteralPath 'scripts/acp-isolated-no-providers.yml').Path
 $env:DSH_HOME = Join-Path $root 'home'
 $env:DSH_TELEMETRY_DISABLED = '1'

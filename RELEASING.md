@@ -24,6 +24,10 @@ If npm succeeds but GitHub Release fails, rerun the failed jobs on the same tag.
 
 The market reads npm metadata on its own refresh cycle; there is no per-release catalog edit. The stable fallback URL follows the GitHub latest Release, so it does not supply fixed-tag `releaseManifest` metadata.
 
+## Current host fence (v0.4.8+)
+
+DSH checks `engines.dsh` with `includePrerelease: true`, so the single interval `>=0.3.0-0 <0.5.0-0` covers the advertised host range. Ordinary npm peer matching needs a comparator on each published prerelease tuple; keep that check separate from host admission. Compare the shipped Web presets for each new tuple and test any changed shapes before describing a new host as verified. The notes below describe historical releases.
+
 ## Note for v0.3.1
 
 `0.3.0` is already npm `latest`, so this release takes `0.3.1` for the same reason as above (the workflow accepts an existing npm version only when the archive bytes match, and never moves `latest` backwards). Besides the lineage drill-back fix, v0.3.1 **changes the declared host range**, which is why the docs needed a full re-check rather than a version bump:

@@ -63,8 +63,7 @@ export class ContextMonitorAcp extends TypertRemoteService {
     });
     this.c=new AcpCoordinator({
       block:()=>conflict(ctx),notify:()=>ctx.emit('commands/change'),validate:validateAdvancedConfig,
-      // `expected` follows the presets this edition actually reports, so the
-      // 0.3.0-line `chat` preset blocks only when it exists and is unmanaged.
+      // Keep the cohort tied to the actual Web composition, not the full list of IDs.
       cohort:()=>(ctx.get('agentPresets')?.inspectCompositions() ?? []).map(row=>row.id),
       drain:()=>Promise.allSettled((ctx.get('agents')?.list()??[]).filter(agent=>agent.status!=='idle').map(agent=>agent.whenIdle())),
       report:error=>{this.diagnostic=error;ctx.logger.warn('context-monitor ACP scope failed; check the effective profile and preset composition');},

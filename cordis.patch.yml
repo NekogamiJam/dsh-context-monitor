@@ -1,7 +1,6 @@
 # Only the scoped stock compaction backend/command pair is replaced.
-# Keep legacy preset branches. engines.dsh governs admission; the 0.4.0
-# tuple selects its preset layout independently of the prerelease suffix.
-# 0.4.0-alpha.1 adds progress updates and no longer ships the Workflow tools.
+# 0.3.x/0.4.x Web hosts ship chat; progress, workflows and newer tools vary by host.
+# 0.4.1-alpha.1 removes preset-cordis; the Loader skips its unmatched override.
 - insert:
     - id: local-context-monitor
       name: dsh-context-monitor
@@ -12,7 +11,8 @@
   name: '@deepseek-ai/dsh-agent-preset'
   config:
     id: standard
-    order: 1
+    order: 3
+    availability: legacy
     plugins:
       - id: persona
         name: '@deepseek-ai/dsh-persona'
@@ -35,15 +35,17 @@
         disabled: !!js process.platform !== 'win32'
       - id: tool-fs
         name: '@deepseek-ai/dsh-tool-fs'
-        config:
-          # Set false to drop the apply_patch tool beside edit.
-          applyPatch: false
       - id: tool-fs-search
         name: '@deepseek-ai/dsh-tool-fs-search'
         config:
           sampleOverCapGlobResults: false
       - id: tool-jobs
         name: '@deepseek-ai/dsh-tool-jobs'
+      - id: tool-cua
+        name: '@deepseek-ai/dsh-tool-cua'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-cua')"
+        config:
+          exposedTool: cua_run_code
       - id: tool-schedule
         name: '@deepseek-ai/dsh-tool-schedule'
       - id: skill-filesystem
@@ -138,15 +140,10 @@
           searchTimeoutMs: 60000
       - id: tool-cordis
         name: '@deepseek-ai/dsh-tool-cordis'
-        disabled: !!js "!(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)"
       - id: present
         name: '@deepseek-ai/dsh-tool-present'
-      - id: tool-office
-        name: '@deepseek-ai/dsh-tool-office'
-        disabled: !!js "Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
       - id: tool-document
         name: '@deepseek-ai/dsh-tool-document'
-        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
       - id: tool-plugin-manager
         name: '@deepseek-ai/dsh-plugin-manager/tools'
         disabled: !!js "!ctx.get('profileContext')"
@@ -158,6 +155,7 @@
   name: '@deepseek-ai/dsh-agent-preset'
   config:
     id: ptc
+    order: 1
     plugins:
       - id: persona
         name: '@deepseek-ai/dsh-persona'
@@ -180,20 +178,24 @@
         disabled: !!js process.platform !== 'win32'
       - id: tool-fs
         name: '@deepseek-ai/dsh-tool-fs'
-        config:
-          # Set true to add the apply_patch tool beside edit.
-          applyPatch: false
       - id: tool-fs-search
         name: '@deepseek-ai/dsh-tool-fs-search'
         config:
           sampleOverCapGlobResults: false
       - id: tool-jobs
         name: '@deepseek-ai/dsh-tool-jobs'
+      - id: tool-cua
+        name: '@deepseek-ai/dsh-tool-cua'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-cua')"
+        config:
+          exposedTool: cua
       - id: tool-schedule
         name: '@deepseek-ai/dsh-tool-schedule'
       - id: skill-filesystem
         name: '@deepseek-ai/dsh-skill-filesystem'
-        config: !!js "(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) ? { customSkillDirs: [process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')] } : undefined"
+        config:
+          customSkillDirs:
+            - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
       - id: tool-skill
         name: '@deepseek-ai/dsh-tool-skill'
       - id: command-goal
@@ -260,14 +262,6 @@
             config:
               provider: fork
               toolName: subagent_fork
-          - id: workflow-ptc
-            name: '@deepseek-ai/dsh-workflow-ptc'
-            disabled: true
-            config:
-              provider: spawn
-          - id: tool-workflow
-            name: '@deepseek-ai/dsh-tool-workflow'
-            disabled: true
       - id: tool-ask-user
         name: '@deepseek-ai/dsh-tool-ask-user'
       - id: tool-todo
@@ -279,31 +273,28 @@
         config:
           fetch: true
           searchTimeoutMs: 60000
-      - id: tool-executor-ptc
-        name: '@deepseek-ai/dsh-tool-executor-ptc'
-        disabled: !!js "Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-registry-ptc')"
       - id: tool-registry-ptc
         name: '@deepseek-ai/dsh-tool-registry-ptc'
-        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-registry-ptc')"
+      - id: tool-cordis
+        name: '@deepseek-ai/dsh-tool-cordis'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-cua')"
       - id: present
         name: '@deepseek-ai/dsh-tool-present'
-      - id: tool-office
-        name: '@deepseek-ai/dsh-tool-office'
-        disabled: !!js "Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
       - id: tool-document
         name: '@deepseek-ai/dsh-tool-document'
-        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-document')"
       - id: tool-plugin-manager
         name: '@deepseek-ai/dsh-plugin-manager/tools'
-        disabled: !!js "!(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) || !ctx.get('profileContext')"
+        disabled: !!js "!ctx.get('profileContext')"
       - id: tool-plugin-market
         name: '@deepseek-ai/dsh-plugin-market/tools'
-        disabled: true
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-cua') || !ctx.get('profileContext')"
 
 - id: preset-minimal
   name: '@deepseek-ai/dsh-agent-preset'
   config:
     id: minimal
+    order: 4
+    availability: hidden
     plugins:
       - id: persona
         name: '@deepseek-ai/dsh-persona'
@@ -378,6 +369,7 @@
   name: '@deepseek-ai/dsh-agent-preset'
   config:
     id: cordis
+    order: 5
     plugins:
       # The dsh-doc skill owns plugin implementation and authorization guidance.
       - id: persona
@@ -403,9 +395,6 @@
         disabled: !!js process.platform !== 'win32'
       - id: tool-fs
         name: '@deepseek-ai/dsh-tool-fs'
-        config:
-          # Set true to add the apply_patch tool beside edit.
-          applyPatch: false
       - id: tool-fs-search
         name: '@deepseek-ai/dsh-tool-fs-search'
         config:
@@ -506,7 +495,8 @@
             - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
       - id: tool-skill
         name: '@deepseek-ai/dsh-tool-skill'
-        config: !!js "(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version) ? { excludedSkills: ['official-plugins', 'personalized-pages'] } : undefined"
+        config:
+          excludedSkills: ['official-plugins', 'personalized-pages']
       - id: present
         name: '@deepseek-ai/dsh-tool-present'
       - id: tool-plugin-manager
@@ -518,9 +508,6 @@
 
 - id: preset-chat
   name: '@deepseek-ai/dsh-agent-preset'
-  # The Web host ships chat on the 0.3.0 prerelease line and the 0.4.0 line.
-  # It needs a participant in the ACP cohort alongside the other four presets.
-  disabled: !!js "!(v=>v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)"
   config:
     id: chat
     order: 2
@@ -531,8 +518,18 @@
           prefix: 该助手为DeepSeek，由深度求索公司创造。
           complete: true
           includeRuntimeContext: false
+      - id: optional-working-directory-context
+        name: '@deepseek-ai/dsh-working-directory-context'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-working-directory-context')"
+        config:
+          required: false
       - id: latest-reminder
         name: '@deepseek-ai/dsh-latest-reminder'
+      - id: tool-registry-native
+        name: '@deepseek-ai/dsh-tool-registry-native'
+        disabled: !!js "!Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-tool-registry-native')"
+        config:
+          allow: [web_search, web_fetch, compress, decompress, search_context, acp_status]
       - id: tool-web
         name: '@deepseek-ai/dsh-tool-web'
         config:
@@ -548,5 +545,3 @@
             name: dsh-context-monitor/acp/preset
             config:
               preset: chat
-
-

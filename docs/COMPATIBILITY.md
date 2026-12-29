@@ -1,5 +1,11 @@
 # DSH compatibility / DSH 版本兼容性
 
+## v0.4.8：DSH 0.3.x 和 0.4.x
+
+- **安装围栏**：`engines.dsh` 为 `>=0.3.0-0 <0.5.0-0`。DSH 用 `includePrerelease: true`，因此涵盖区间内的 alpha、RC 和正式版，排除 0.2.x 与 0.5.x；未发布版本尚不能运行验证。npm 的 peer 匹配不同，需分别给已发布的 `0.3.0`、`0.4.0`、`0.4.1` 预发布元组提供下界。Schemastery 覆盖对应的 3.20.x／3.21.x。
+- **预设**：移除 0.2.x 专用分支；保留 0.3.x 的 Workflow、0.4.x 的进度更新等实际差异。`0.4.1-alpha.1` 保持默认 `ptc`、传统/极简模式可见性，以及随宿主提供的 CUA 和 PTC 插件市场入口。宿主按[会话模式升级指南](https://unpkg.com/@deepseek-ai/dsh@0.4.1-alpha.1/docs/upgrade-guide/v0.4.1-alpha.1/session-modes/guide.zh.md)跳过已移除 `preset-cordis` 的覆盖，并自行解析旧 `cordis` 别名。聊天模式在有原生白名单的宿主上只增加 ACP 工具许可，不取消其 Web 工具限制。
+- **仍保留**：范围内有两种请求结束事件，继续共享一套溢出恢复；会话投影、原生检查点和账本校验保持不变。旧 DSH 不用迁移数据，可按需安装支持它的旧插件版本。实测范围见[验证记录](VERIFICATION.md)，以下旧版本段落是发布时的记录。
+
 ## v0.4.4：支持 DSH 0.4.0-rc.1
 
 - **版本围栏**：`engines.dsh` 与各 DSH peer 新增 `>=0.4.0-rc.1 <0.4.1-0`。接受后续 `0.4.0` RC 及正式 `0.4.0`，不接受 `0.4.1`（含预发布）；保留原有三条版本线及已审查的两个精确 alpha，不额外放行其他 alpha。后续 RC 和正式版可安装，不代表已实测。Schemastery 新增稳定 `3.21.x`，匹配 rc.1 宿主的 `~3.21.0`。

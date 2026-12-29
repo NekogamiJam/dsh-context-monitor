@@ -1,10 +1,10 @@
-# 内置 Active Context Pruning（v0.3.4）
+# 内置 Active Context Pruning
 
 上下文监控页的投影仍然只读。内置 ACP（默认开启）是另一部分：它提供 `compress`、`decompress`、`search_context`、`acp_status`，使用 DSH 的原生表层替换与持久检查点。它不经 bili HTTP 代理，也不安装或调用独立 `billion-context-dsh` 包。
 
 ## 兼容范围与升级
 
-v0.3.4 的**实机运行验证基线仍是 DSH 0.2.2-rc.5**、Node ≥24.9，覆盖该版 Desktop/Web 的 `standard`、`ptc`、`minimal` 和 `cordis` 预设。版本围栏覆盖 `0.2.2-*`、`0.2.3-*` 与 `0.3.0-*` 三条已发布预发布线；这是**允许安装尝试**的范围，不是实测范围。除 rc.5 外的版本只做过源码与包清单审查；`0.3.0-rc.1` 另通过隔离假 provider 宿主冒烟（含其新增的 `chat` 预设），但未在任何 DSH 0.3.0-* Desktop 实测。版本范围和测试限制见[兼容性说明](COMPATIBILITY.md)。
+本版支持 DSH `>=0.3.0-0 <0.5.0-0`，含区间内预发布版本；Node 版本以宿主要求为准。Web/Desktop 随附的 `standard`、`ptc`、`minimal`、`chat` 均接入 ACP；仍提供创造模式的宿主也接入 `cordis`。新宿主未提供 `cordis` 时，保留宿主自身的历史别名行为，不另注册模式。版本范围和测试边界见[兼容性说明](COMPATIBILITY.md)。
 
 **不要与独立 `billion-context-dsh`、旧 bili 或其他压缩插件并装启用。** 如果已经安装独立后端，先按宿主界面停用或移除，再单独验证本候选。检测到在用的其他后端、无法接管的预设或旧预设修订时，显示原因而不是强行覆盖用户配置。监控独立工作；关闭内置引擎后，受管理预设恢复 DSH 原生压缩和 `/compact`。
 
@@ -50,7 +50,7 @@ v0.3.4 的**实机运行验证基线仍是 DSH 0.2.2-rc.5**、Node ≥24.9，覆
 
 ## 不要手写 composition 行
 
-插件包自带 `cordis.patch.yml`，并由 `package.json` 的 `dsh.bundle.patch` 声明。安装时宿主会自动把它叠进 profile 的 composition，其中已经 `insert` 了 `local-context-monitor` 和 `context-monitor-acp` 两行，同时按预设提供 `preset-standard`、`preset-ptc`、`preset-minimal`、`preset-cordis` 的覆盖。
+插件包自带 `cordis.patch.yml`，由 `package.json` 的 `dsh.bundle.patch` 声明。安装时宿主自动将其叠入 profile，插入 `local-context-monitor` 和 `context-monitor-acp`，并按 ID 覆盖随宿主发布的内置预设。
 
 因此**不要在 profile 自己的 `cordis.patch.yml` 里再写这两行**。写上去是同 id 的重复声明，功能上不会让插件多工作一次，只会让「插件到底由谁挂载」变得含糊，排查卸载问题时多一层干扰。判断是否已启用，看实时插件清单里这两行的 `fiberPhase` 是否为 `active`，而不是看 profile 补丁里有没有对应文本。
 

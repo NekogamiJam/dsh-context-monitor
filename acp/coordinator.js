@@ -2,17 +2,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
 import { parseAcpConfig } from './config.js';
 
-// The presets this package ships a `context-monitor-acp-*` participant row
-// for. The 0.3.0-line Web patch adds the fifth built-in `chat` preset and our
-// patch defines it (disabled on 0.2.2-* hosts), so the list covers both
-// editions; absent presets simply never attach on the older line.
+// Candidate preset IDs; a Host is only responsible for the ones it ships.
 export const MANAGED_PRESETS = Object.freeze(['standard','ptc','minimal','cordis','chat']);
 const AUTO = new Set(['nudge','overflow','pressure','prompt']);
-/**
- * Upper bound on the politeness drain before a backend swap. Long enough for a
- * normal turn boundary, short enough that a swap requested from inside a turn
- * cannot stall the Host indefinitely. Override for tests.
- */
 /**
  * Upper bound on the politeness drain before a backend swap. The drain exists
  * to let a turn touch a clean boundary first; it is NOT a correctness
@@ -51,9 +43,7 @@ export class AcpCoordinator {
 
   constructor({block=()=>null, notify=()=>{}, report=()=>{}, validate=()=>{}, drain=()=>{}, required=MANAGED_PRESETS, cohort=null}={}) {
     this.#block=block; this.#notify=notify; this.#log=report; this.#validate=validate; this.#drain=drain; this.#required=required;
-    // The set of presets this Host edition actually reports. Defaults to the
-    // full managed list; the real host passes the live composition ids, so a
-    // preset the edition does not ship (rc.5 has no `chat`) never blocks.
+    // Missing modes (e.g. Creator on a newer Host) must not block ACP.
     this.#cohort=cohort ?? (()=>[...this.#required]);
   }
   status() {

@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 
-const fixture=resolve(process.env.DCM_SMOKE_FIXTURE??'artifacts/rc5-fake-provider-host');
+const fixture=resolve(process.env.DCM_SMOKE_FIXTURE??'artifacts/modern-fake-provider-host');
 const nodeModules=join(fixture,'node_modules');
 const caseId=process.env.DCM_SMOKE_CASE ?? '';
 assert.match(caseId,/^[a-zA-Z0-9-]{0,80}$/);
@@ -57,15 +57,20 @@ try {
     await acp.c.idle();
     assert.equal(acp.status().phase,enabled?'on':'off',String(acp.diagnostic?.stack??acp.status().reason));
   };
-  // Presets without an ACP participant row (e.g. the 0.3.0-line `chat` preset)
-  // stay stock while the profile is on: the per-session status must say so.
+  // Check the shipped cohort rather than assuming Creator exists on every host.
   const managedPresets=['standard','ptc','minimal','cordis','chat'];
   const presetIds=ctx.agentPresets.inspectCompositions().map(r=>r.id);
-  const agents=[];const unmanaged=[];
+  const webManifest=JSON.parse(readFileSync(req.resolve('@deepseek-ai/dsh-web-app/package.json'),'utf8'));
+  const declaredPresets=webManifest.dsh.bundle.patch.filter(path=>path.startsWith('./presets/')).map(path=>path.split('/').at(-1).split('.')[0]);
+  assert.deepEqual([...new Set(presetIds)].sort(),declaredPresets.sort(),'the effective cohort matches the shipped preset files');
+  const agents=[];
+  const byPreset=new Map();
   for(const agentPreset of presetIds){
+    assert.ok(managedPresets.includes(agentPreset),agentPreset);
     const {sessionId}=await ctx.sessionController.create({cwd:workspace,agentPreset});
     const agent=ctx.agents.get(sessionId);assert.ok(agent,agentPreset);
-    (managedPresets.includes(agentPreset)?agents:unmanaged).push(agent);
+    agents.push(agent);
+    byPreset.set(agentPreset,agent);
   }
   const execute=(agent,line)=>ctx.commands.execute(agent,line,[],AbortSignal.timeout(10_000));
   const assertSessionBackend=async (agent,backend)=>assert.deepEqual(await callSessionStatus(ctx.connection.browserPeer,agent.id),{backend,unmanaged:false});
@@ -77,20 +82,36 @@ try {
     assert.equal(await execute(agent,'/compact'),undefined,'ACP must not register a Host /compact handler');
     assert.equal((await execute(agent,'/acp-prune status')).result.kind,'success');
   }
-  for(const agent of unmanaged){
-    await assertSessionBackend(agent,'stock');
-    assert.deepEqual(await callSessionStatus(ctx.connection.browserPeer,agent.id),{backend:'stock',unmanaged:true});
-    assert.ok(!ctx.commands.list(agent).some(row=>row.name==='acp-prune'));
-    assert.equal((await execute(agent,'/compact')).result.kind,'success');
+  const chat=byPreset.get('chat');
+  const chatTools=()=>ctx.tools.getAll(chat).map(row=>row.name).sort();
+  const acpTools=['acp_status','compress','decompress','search_context'];
+  for(const tool of acpTools)assert.ok(chatTools().includes(tool),`chat must expose ${tool} while ACP is active`);
+  const restrictedChat=Object.hasOwn(webManifest.dependencies,'@deepseek-ai/dsh-tool-registry-native');
+  if(restrictedChat){
+    assert.ok(chatTools().includes('web_fetch'));
+    assert.ok(chatTools().every(name=>[...acpTools,'web_fetch','web_search'].includes(name)));
+  }
+  if(!byPreset.has('cordis')){
+    const roster=await ctx.agentPresets.remoteExportList();
+    assert.ok(roster.presets.find(row=>row.id==='ptc')?.isDefault,'DSH keeps PTC as its default');
+    assert.equal(roster.unavailable.standard.order,3);
+    assert.equal(roster.unavailable.minimal.order,4);
+    assert.equal(roster.unavailable.cordis.id,'standard','DSH retains the historical Creator alias');
+    assert.ok(ctx.tools.getAll(byPreset.get('standard')).some(row=>row.name==='cua_run_code'),'standard keeps its shipped CUA tool');
+    console.log('pass: modern default, visibility, Creator alias and native CUA preserved');
   }
   await set(false);
+  if(restrictedChat){
+    assert.ok(chatTools().includes('web_fetch'));
+    assert.ok(chatTools().every(name=>['web_fetch','web_search'].includes(name)));
+  }
   for(const agent of agents){
     await assertSessionBackend(agent,'stock');
     assert.ok(!ctx.commands.list(agent).some(row=>row.name==='acp-prune'));
     assert.equal((await execute(agent,'/compact')).result.kind,'success');
   }
   await set(true);
-  console.log(`pass: ${agents.length} managed presets (+${unmanaged.length} unmanaged) live, settings hot toggle, ACP status and stock command disabled/restored`);
+  console.log(`pass: ${agents.length} shipped presets live, settings hot toggle, ACP status, scoped chat tools and stock command disabled/restored`);
 
   if(process.argv.includes('--rpc-check')) {
     // Independent owner peers over the same strict gateway as the browser;

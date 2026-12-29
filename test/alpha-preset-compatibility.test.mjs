@@ -1,77 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {readFileSync} from 'node:fs';
 
 const patch=readFileSync(new URL('../cordis.patch.yml',import.meta.url),'utf8');
-const versionExpr="(v=>v.startsWith('0.2.3-')||v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)";
-const chatDisabled = "!(v=>v.startsWith('0.3.0-')||v.split(/[-+]/)[0]==='0.4.0')(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh/package.json').version)";
-const hasTool=name=>`Object.hasOwn(process.getBuiltinModule('node:module').createRequire(baseUrl)('@deepseek-ai/dsh-web-app/package.json').dependencies, '@deepseek-ai/dsh-${name}')`;
-const modernTuple=version=>version.split(/[-+]/)[0]==='0.4.0';
-const cases=['0.2.2-rc.5','0.2.3-alpha.1','0.2.3-alpha.2','0.2.3-alpha.3','0.2.3-alpha.4','0.3.0-rc.1','0.3.0-rc.5','0.4.0-alpha.1','0.4.0-alpha.2','0.4.0-rc.1','0.4.0-rc.2','0.4.0'];
-const renamedTools=version=>['0.2.3-alpha.3','0.2.3-alpha.4','0.3.0-rc.1','0.3.0-rc.5'].includes(version)||modernTuple(version);
-const cordisDirExpr="process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')";
-const toolCordisDisabled=`!${versionExpr}`;
-const ptcPluginManagerDisabled=`!${versionExpr} || !ctx.get('profileContext')`;
-const ptcSkillsConfig=`${versionExpr} ? { customSkillDirs: [${cordisDirExpr}] } : undefined`;
-const cordisSkillsConfig=`${versionExpr} ? { excludedSkills: ['official-plugins', 'personalized-pages'] } : undefined`;
-
-function evaluate(expression,baseUrl,ctx={get:()=>undefined}) {
-  return new Function('process','baseUrl','ctx',`return (${expression})`)(process,baseUrl,ctx);
-}
-function fixture(version) {
-  const root=mkdtempSync(join(tmpdir(),'dcm-dsh-alpha-preview-'));
-  const dsh=join(root,'node_modules','@deepseek-ai','dsh');
-  const preset=join(root,'node_modules','@deepseek-ai','dsh-agent-preset');
-  const web=join(root,'node_modules','@deepseek-ai','dsh-web-app');
-  mkdirSync(dsh,{recursive:true});mkdirSync(preset,{recursive:true});mkdirSync(web,{recursive:true});
-  const tools=renamedTools(version)?['tool-document','tool-registry-ptc']:['tool-office','tool-executor-ptc'];
-  tools.push(...(modernTuple(version)?['progress-updates']:['workflow-ptc','tool-workflow']));
-  const dependencies=Object.fromEntries(tools.map(tool=>[`@deepseek-ai/dsh-${tool}`,version]));
-  writeFileSync(join(web,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh-web-app',exports:{'./package.json':'./package.json'},dependencies}));
-  writeFileSync(join(dsh,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh',version,exports:{'./package.json':'./package.json'}}));
-  writeFileSync(join(preset,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh-agent-preset',exports:{'./package.json':'./package.json'}}));
-  return {root,baseUrl:join(root,'loader.mjs')};
+const presets=Object.fromEntries(patch.split(/(?=^- id: preset-)/m).slice(1).map(section=>[/^- id: preset-(\w+)/.exec(section)[1],section]));
+function disabled(preset,id,dependencies,profileContext=true) {
+  const line=presets[preset].match(new RegExp(`^ +\\- id: ${id}\\n +name: [^\\n]+\\n +disabled: !!js "([^"\\n]+)"`,'m'));
+  assert.ok(line,`${preset}/${id} has an explicit capability gate`);
+  const process={getBuiltinModule(spec){
+    assert.equal(spec,'node:module');
+    return {createRequire:()=>name=>{
+      assert.equal(name,'@deepseek-ai/dsh-web-app/package.json');
+      return {dependencies:Object.fromEntries(dependencies.map(name=>[`@deepseek-ai/dsh-${name}`,true]))};
+    }};
+  }};
+  return new Function('process','baseUrl','ctx',`return (${line[1]})`)(process,'file:///fixture/',{get:k=>k==='profileContext'&&profileContext});
 }
 
-test('modern host preset gates include the 0.4.0 release line without changing the prior composition branches',()=>{
-  assert.ok(patch.includes(`disabled: !!js "${toolCordisDisabled}"`));
-  assert.ok(patch.includes(`disabled: !!js "${ptcPluginManagerDisabled}"`));
-  assert.ok(patch.includes(`config: !!js "${ptcSkillsConfig}"`));
-  assert.ok(patch.includes(`config: !!js "${cordisSkillsConfig}"`));
-  assert.ok(patch.includes(`disabled: !!js "${chatDisabled}"`));
-  for(const version of cases){
-    const f=fixture(version);
-    try {
-      const target=modernTuple(version);
-      const modern=version.startsWith('0.2.3-')||version.startsWith('0.3.0-')||target;
-      for(const tool of ['tool-document','tool-registry-ptc']){
-        const has=hasTool(tool);
-        assert.ok(patch.includes(`disabled: !!js "${has}"`));
-        assert.ok(patch.includes(`disabled: !!js "!${has}"`));
-        assert.equal(evaluate(has,f.baseUrl),renamedTools(version),`${version}: selects ${tool} only when shipped`);
-      }
-      for(const [tool,count,present] of [['progress-updates',3,target],['workflow-ptc',2,!target],['tool-workflow',2,!target]]){
-        const disabled=`!${hasTool(tool)}`;
-        assert.equal(patch.split(`disabled: !!js "${disabled}"`).length-1,count);
-        assert.equal(evaluate(disabled,f.baseUrl),!present,`${version}: ${tool}`);
-      }
-      assert.equal(evaluate(chatDisabled,f.baseUrl),!target&&!version.startsWith('0.3.0-'),`${version}: chat preset`);
-      assert.equal(evaluate(toolCordisDisabled,f.baseUrl),!modern,`${version}: Cordis tool visibility`);
-      assert.equal(evaluate(ptcPluginManagerDisabled,f.baseUrl,{get:key=>key==='profileContext'}),!modern,`${version}: PTC plugin manager with profile`);
-      assert.equal(evaluate(ptcPluginManagerDisabled,f.baseUrl),true,`${version}: PTC plugin manager without profile`);
-      assert.deepEqual(evaluate(ptcSkillsConfig,f.baseUrl),modern?{customSkillDirs:[join(f.root,'node_modules','@deepseek-ai','dsh-agent-preset','skills')]}:undefined,`${version}: PTC skills config`);
-      assert.deepEqual(evaluate(cordisSkillsConfig,f.baseUrl),modern?{excludedSkills:['official-plugins','personalized-pages']}:undefined,`${version}: Cordis skill exclusions`);
-    } finally {rmSync(f.root,{recursive:true,force:true});}
+test('retires pre-0.3 gates without reintroducing exact host-version checks',()=>{
+  assert.doesNotMatch(patch,/dsh\/package\.json|tool-office|tool-executor-ptc|applyPatch:/);
+  assert.doesNotMatch(presets.chat.split('  config:')[0],/disabled:/);
+  assert.match(presets.ptc,/customSkillDirs:/);
+  assert.match(presets.cordis,/excludedSkills:/);
+  assert.doesNotMatch(presets.ptc,/- id: (?:tool-workflow|workflow-ptc)\b/);
+});
+
+test('keeps the actual in-range Workflow / progress and chat capability differences',()=>{
+  for(const name of ['standard','ptc','cordis']){
+    assert.equal(disabled(name,'progress-updates',[]),true);
+    assert.equal(disabled(name,'progress-updates',['progress-updates']),false);
   }
-  for(const version of ['0.4.1-rc.1','0.4.1','0.5.0-rc.1']){
-    const f=fixture(version);
-    try {
-      assert.equal(evaluate(chatDisabled,f.baseUrl),true,`${version}: chat remains fenced`);
-      assert.equal(evaluate(toolCordisDisabled,f.baseUrl),true,`${version}: not a reviewed preset branch`);
-      assert.equal(evaluate(ptcSkillsConfig,f.baseUrl),undefined);
-      assert.equal(evaluate(cordisSkillsConfig,f.baseUrl),undefined);
-    } finally {rmSync(f.root,{recursive:true,force:true});}
+  for(const name of ['standard','cordis'])for(const tool of ['workflow-ptc','tool-workflow']){
+    assert.equal(disabled(name,tool,[tool]),false);
+    assert.equal(disabled(name,tool,[]),true);
   }
+  for(const [row,dep] of [['tool-registry-native','tool-registry-native'],['optional-working-directory-context','working-directory-context']]){
+    assert.equal(disabled('chat',row,[]),true);
+    assert.equal(disabled('chat',row,[dep]),false);
+  }
+  assert.match(presets.chat,/allow: \[web_search, web_fetch, compress, decompress, search_context, acp_status\]/);
+});
+
+test('preserves default-era visibility and gates the newer tools by the bundled capabilities',()=>{
+  assert.match(presets.ptc,/order: 1/);
+  assert.match(presets.standard,/order: 3\n    availability: legacy/);
+  assert.match(presets.minimal,/order: 4\n    availability: hidden/);
+  for(const name of ['standard','ptc']){
+    assert.equal(disabled(name,'tool-cua',[]),true);
+    assert.equal(disabled(name,'tool-cua',['tool-cua']),false);
+  }
+  assert.equal(disabled('ptc','tool-cordis',[]),true);
+  assert.equal(disabled('ptc','tool-cordis',['tool-cua']),false);
+  assert.equal(disabled('ptc','tool-plugin-market',[]),true);
+  assert.equal(disabled('ptc','tool-plugin-market',['tool-cua'],false),true);
+  assert.equal(disabled('ptc','tool-plugin-market',['tool-cua']),false);
 });

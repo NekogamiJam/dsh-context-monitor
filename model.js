@@ -31,7 +31,7 @@ export function usageSample(usage) {
   const uncached = number(usage.inputTokens);
   const read = number(usage.cacheReadTokens);
   const write = number(usage.cacheWriteTokens);
-  // DSH 0.2.2-rc.3 TokenUsage: these are disjoint normalized buckets.
+  // DSH's normalized input and cache counters are disjoint buckets.
   const input = uncached + (read ?? 0) + (write ?? 0);
   if (!Number.isFinite(input)) return null;
   return { input, uncached, read, write, output: number(usage.outputTokens), hit: read === null || input === 0 ? null : read / input };
