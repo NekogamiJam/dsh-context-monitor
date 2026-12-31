@@ -94,7 +94,10 @@ window.__ModuleLoader__.load({
 .dcm .dcm-dialog-head h3{margin:0}
 .dcm .dcm-dialog-actions{display:flex;align-items:center;gap:8px;flex:none}
 .dcm .dcm-dialog-rows{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-.dcm .dcm-dialog-row{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l4);border-radius:8px;min-inline-size:0;cursor:pointer}
+.dcm .dcm-dialog-row{display:flex;flex-direction:column;gap:6px;position:relative;isolation:isolate;padding:8px 10px;border:1px solid var(--dsw-alias-border-l4);border-radius:8px;min-inline-size:0}
+/* The summary button spans the row; the separate drill-down stays above it. */
+.dcm .dcm-dialog-row>button.dcm-dialog-summary{position:absolute;inset:-1px;z-index:1;inline-size:calc(100% + 2px);block-size:calc(100% + 2px);min-height:0;padding:0;border:1px solid transparent;border-radius:inherit;background:transparent}
+.dcm .dcm-dialog-row>button.dcm-dialog-summary:hover{background:transparent;border-color:var(--dsw-alias-border-l3)}
 .dcm .dcm-dialog-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-inline-size:0}
 .dcm .dcm-dialog-line>strong{font-size:12px}
 /* The state badge always sits at the right edge of its line, with or without
@@ -104,7 +107,7 @@ window.__ModuleLoader__.load({
 .dcm .dcm-dialog-line-end .dcm-foot-note{flex:1 1 auto;min-inline-size:0}
 /* The button/state line never wraps: a wrapped badge would lose its right edge. */
 .dcm .dcm-dialog-line-end{flex-wrap:nowrap}
-.dcm .dcm-dialog-line-end .dcm-lineage{flex:0 1 auto;min-inline-size:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcm .dcm-dialog-line-end .dcm-lineage{position:relative;z-index:2;flex:0 1 auto;min-inline-size:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcm .dcm-summary-body{margin:10px 0 0;padding:10px 12px;border:1px solid var(--dsw-alias-border-l4);border-radius:8px;background:var(--dsw-alias-bg-layer-1);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}
 .dcm .dcm-dialog-row[data-status="folded"]{opacity:.75}
 .dcm .dcm-block-parents{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-inline-size:0}
@@ -709,10 +712,17 @@ window.__ModuleLoader__.load({
           const pressure=props.useProjection('contextPressure');
           const totals=props.useProjection('tokenUsage');
           const [view,setView]=React.useState(null),[query,setQuery]=React.useState(''),[tier,setTier]=React.useState('all'),[limit,setLimit]=React.useState(50);
-           const [dialogBlock,setDialogBlock]=React.useState(null);
-           const [dialogStack,setDialogStack]=React.useState([]);
-           const [summaryBlock,setSummaryBlock]=React.useState(null);
-           const [backend,setBackend]=React.useState('unknown');
+            const [dialogBlock,setDialogBlock]=React.useState(null);
+            const [dialogStack,setDialogStack]=React.useState([]);
+            const [summaryBlock,setSummaryBlock]=React.useState(null);
+            const lineageSummaryTrigger=React.useRef(null);
+            const focusLineage=React.useCallback(node=>{
+              if(!node||summaryBlock)return;
+              const trigger=lineageSummaryTrigger.current;
+              lineageSummaryTrigger.current=null;
+              (trigger?.isConnected?trigger:node).focus({preventScroll:true});
+            },[dialogBlock,summaryBlock]);
+            const [backend,setBackend]=React.useState('unknown');
            const backendRequest=React.useRef(0);
            // The conversation scrollport ([data-conversation-scroll]) is shared across
            // view tabs and keeps the chat tab's offset when this view mounts, so the
@@ -824,14 +834,15 @@ window.__ModuleLoader__.load({
           const closeDialog=()=>{setDialogStack([]);setDialogBlock(null);};
           const canGoBack=dialogStack.length>0;
           const lineageDialog=dialogAnchor?h('div',{className:'dcm-dialog',role:'presentation',onClick:event=>{if(event.target===event.currentTarget)closeDialog()},onKeyDown:event=>{if(event.key==='Escape')closeDialog()}},
-            h('div',{className:'dcm-dialog-card',role:'dialog','aria-modal':'true','aria-label':t('lineageTitle'),tabIndex:-1,ref:node=>node?.focus()},
+            h('div',{className:'dcm-dialog-card',role:'dialog','aria-modal':'true','aria-label':t('lineageTitle'),tabIndex:-1,ref:focusLineage},
               h('div',{className:'dcm-dialog-head'},
                 h('h3',null,t('lineageTitle')),
                 h('div',{className:'dcm-dialog-actions'},
                   canGoBack?h('button',{type:'button',onClick:drillBack},t('backDialog')):null,
                   h('button',{type:'button',onClick:closeDialog},t('closeDialog')))),
               h('p',{className:'dcm-muted'},t('lineageNote')),
-              h('div',{className:'dcm-dialog-rows'},dialogList.map(block=>h('div',{key:block.id,className:'dcm-dialog-row','data-status':block.status,onClick:event=>{if(event.target===event.currentTarget)openSummary(block)}},
+              h('div',{className:'dcm-dialog-rows'},dialogList.map(block=>h('div',{key:block.id,className:'dcm-dialog-row','data-status':block.status},
+                h('button',{type:'button',className:'dcm-dialog-summary','aria-label':`${t('summaryTitle')} · ${block.ref||block.id}`,'aria-haspopup':'dialog',onClick:event=>{lineageSummaryTrigger.current=event.currentTarget;openSummary(block)}}),
                 h('div',{className:'dcm-dialog-line'},
                   h('strong',{className:'dcm-block-ref'},block.ref||t('genericBlock')),
                   h('span',{className:'dcm-muted'},block.tier?`T${block.tier}`:'—'),

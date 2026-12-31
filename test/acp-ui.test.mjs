@@ -123,13 +123,24 @@ test('a footer without a drill-down keeps a left note and a right-aligned time',
 test('clicking a card body or a dialog row opens the summary body',()=>{
   assert.match(source,/const openSummary=block=>setSummaryBlock\(block\.id\)/);
   assert.match(source,/h\('div',\{className:'dcm-block-open',onClick:\(\)=>openSummary\(b\)\}/);
-  assert.match(source,/onClick:event=>\{if\(event\.target===event\.currentTarget\)openSummary\(block\)\}/);
   assert.match(source,/h\('pre',\{className:'dcm-summary-body'\},summaryAnchor\.summaryText\)/);
   assert.match(source,/t\('noSummaryBody'\)/);
   // The body rides the projection and remains bounded; v3 replays older samples.
   assert.match(modelSource,/summaryText: summaryText \? summaryText\.slice\(0, MAX_SUMMARY_CHARS\) : null/);
   assert.match(indexSource,/summaryText: s\(\)/);
   assert.match(indexSource,/stateVersion: 3/);
+});
+
+test('the entire lineage row opens its summary without intercepting drill-down',()=>{
+  const row=source.slice(source.indexOf('dialogList.map(block=>'),source.indexOf('const summaryAnchor='));
+  assert.match(row,/className:'dcm-dialog-row','data-status':block\.status\},/,'the row itself must not intercept the drill-down click');
+  assert.match(row,/h\('button',\{type:'button',className:'dcm-dialog-summary','aria-label':`\$\{t\('summaryTitle'\)\} · \$\{block\.ref\|\|block\.id\}`,'aria-haspopup':'dialog',onClick:event=>\{lineageSummaryTrigger\.current=event\.currentTarget;openSummary\(block\)\}\}\),/);
+  assert.match(row,/h\('button',\{type:'button',className:'dcm-lineage','aria-haspopup':'dialog',onClick:\(\)=>drillInto\(block\.id\)\}/);
+  assert.match(source,/\.dcm-dialog-row\{[^}]*position:relative;isolation:isolate/);
+  assert.match(source,/\.dcm-dialog-row>button\.dcm-dialog-summary\{position:absolute;inset:-1px;z-index:1;[^}]*background:transparent/);
+  assert.match(source,/\.dcm-dialog-line-end \.dcm-lineage\{position:relative;z-index:2/);
+  assert.match(source,/ref:focusLineage/);
+  assert.match(source,/\(trigger\?\.isConnected\?trigger:node\)\.focus\(\{preventScroll:true\}\)/,'closing the summary returns focus to its row without scrolling');
 });
 
 test('drilling into a row keeps a back button that returns to the previous anchor',()=>{
